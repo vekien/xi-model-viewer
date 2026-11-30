@@ -8,6 +8,13 @@ Releases and Windows builds: https://github.com/vekien/xi-model-viewer/releases
 
 ---
 
+## [1.14.0] — 2026-11-30
+
+[Full changelog](https://github.com/vekien/xi-model-viewer/compare/v1.13.0...v1.14.0)
+
+### Data Struct
+- **VanaCore Tags**: renderer tags stored in a zone DAT (`mirror`, `reflect=0.9`, …) are read and shown by mesh on their own row at the end of the structure, open as a table, and are listed under Contents. The filter box finds them by tag or mesh. They are set with xi-tools' `xi zone tags` (newer than 1.17.0) or the zone editor; the game never reads them, and a damaged tag section says what is wrong with it
+
 ## [1.13.0] — 2026-11-18
 
 [Full changelog](https://github.com/vekien/xi-model-viewer/compare/v1.12.0...v1.13.0)
