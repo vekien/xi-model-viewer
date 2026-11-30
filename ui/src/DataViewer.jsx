@@ -589,7 +589,7 @@ function SectionsView({
               const dim = q && !row.name.toLowerCase().includes(q);
               return (
                 <div
-                  key={row.type}
+                  key={`${row.type}:${row.name}`}
                   className={`data-census-row${dim ? ' data-census-dim' : ''}`}
                 >
                   <span className="icon">{row.icon}</span>
@@ -1691,6 +1691,7 @@ function ResRow({ res, depth, onOpenTexture, onOpenSkeleton, onOpenZoneDef, onOp
   const isEnvironment = !!(res.isEnvironment
     || res.type === 0x2F || res.type === 47
     || res.name === 'Environment');
+  const isZoneTags = !!res.isZoneTags;
   const isZoneMesh = !!(res.isZoneMesh
     || res.type === 0x2E || res.type === 46
     || res.name === 'ZoneMesh');
@@ -1709,7 +1710,7 @@ function ResRow({ res, depth, onOpenTexture, onOpenSkeleton, onOpenZoneDef, onOp
   const uiEgClick = isUiElementGroup;
   const dataTableClick = isDataTable || isEffectRoutine || isSpriteSheet || isParticleMesh
     || isKeyFrame || isWeightedMesh || isSkeletonMesh || isInfo || isSkeletonAnimation
-    || isZoneInteractions || isEnvironment;
+    || isZoneInteractions || isEnvironment || isZoneTags;
   const particleClick = isParticle;
   const zmeshClick = isZoneMesh;
   const soundClick = isSound && res.soundId != null && !!onPlaySound;
@@ -1772,7 +1773,9 @@ function ResRow({ res, depth, onOpenTexture, onOpenSkeleton, onOpenZoneDef, onOp
                           ? `Click to view trigger volumes · ${at}`
                           : isEnvironment
                             ? `Click to view lighting / sky · ${at}`
-                            : `Click to view table · ${at}`)
+                            : isZoneTags
+                              ? `Click to view tags · ${at}`
+                              : `Click to view table · ${at}`)
         : uiEgClick
           ? `Click to view element group / sprites · ${at}`
           : uiMenuClick
@@ -1789,7 +1792,7 @@ function ResRow({ res, depth, onOpenTexture, onOpenSkeleton, onOpenZoneDef, onOp
   return (
     <Tooltip content={tip}>
       <div
-        className={`data-row data-res-row${isTex ? ' data-res-tex' : ''}${isSkel ? ' data-res-skel' : ''}${isZoneDef ? ' data-res-zdef' : ''}${isRoute ? ' data-res-route' : ''}${isUiMenu ? ' data-res-uimenu' : ''}${isUiElementGroup ? ' data-res-uieg' : ''}${isDataTable ? ' data-res-table' : ''}${isEffectRoutine ? ' data-res-routine' : ''}${isSpriteSheet ? ' data-res-sprites' : ''}${isParticleMesh ? ' data-res-pmesh' : ''}${isKeyFrame ? ' data-res-keys' : ''}${isWeightedMesh ? ' data-res-wmesh' : ''}${isSkeletonMesh ? ' data-res-smesh' : ''}${isInfo ? ' data-res-info' : ''}${isSkeletonAnimation ? ' data-res-anim' : ''}${isZoneInteractions ? ' data-res-zint' : ''}${isEnvironment ? ' data-res-env' : ''}${isZoneMesh ? ' data-res-zmesh' : ''}${isParticle ? ' data-res-fx' : ''}${isSound ? ' data-res-sfx' : ''}${soundPlaying ? ' data-res-sfx-play' : ''}${clickable ? ' data-res-click' : ''}`}
+        className={`data-row data-res-row${isTex ? ' data-res-tex' : ''}${isSkel ? ' data-res-skel' : ''}${isZoneDef ? ' data-res-zdef' : ''}${isRoute ? ' data-res-route' : ''}${isUiMenu ? ' data-res-uimenu' : ''}${isUiElementGroup ? ' data-res-uieg' : ''}${isDataTable ? ' data-res-table' : ''}${isEffectRoutine ? ' data-res-routine' : ''}${isSpriteSheet ? ' data-res-sprites' : ''}${isParticleMesh ? ' data-res-pmesh' : ''}${isKeyFrame ? ' data-res-keys' : ''}${isWeightedMesh ? ' data-res-wmesh' : ''}${isSkeletonMesh ? ' data-res-smesh' : ''}${isInfo ? ' data-res-info' : ''}${isSkeletonAnimation ? ' data-res-anim' : ''}${isZoneInteractions ? ' data-res-zint' : ''}${isEnvironment ? ' data-res-env' : ''}${isZoneTags ? ' data-res-ztags' : ''}${isZoneMesh ? ' data-res-zmesh' : ''}${isParticle ? ' data-res-fx' : ''}${isSound ? ' data-res-sfx' : ''}${soundPlaying ? ' data-res-sfx-play' : ''}${clickable ? ' data-res-click' : ''}`}
         style={{ paddingLeft: 8 + depth * 14 }}
         onClick={clickable ? onActivate : undefined}
         role={clickable ? 'button' : undefined}

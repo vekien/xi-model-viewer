@@ -81,7 +81,8 @@ export function DataTableModal({
                     : table.kind === 'skeletonAnimation' ? 'animation'
                       : table.kind === 'zoneInteractions' ? 'touch_app'
                         : table.kind === 'environment' ? 'cloud'
-                          : 'table_rows';
+                          : table.kind === 'zoneTags' ? 'sell'
+                            : 'table_rows';
 
   return (
     <div className="zdef-modal datatable-modal" ref={panelRef} style={style} onPointerDown={onFocus}>

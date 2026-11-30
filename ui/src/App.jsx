@@ -95,6 +95,7 @@ import { WeatherAudio } from '../js/particle/audio.js';
 import { toAudioBuffer, parseAudioHeader, FMT_ATRAC3 } from '../js/audio.js';
 import { parseImageDat, textureForSet } from '../js/images.js';
 import { inspectDat, parseInspectSkeleton, parseInspectRoute, parseInspectUiMenu, parseInspectUiElementGroup, parseInspectDataTable, parseInspectEffectRoutine, parseInspectSpriteSheet, parseInspectParticleMesh, parseInspectParticleGenerator, parseInspectKeyFrame, parseInspectWeightedMesh, parseInspectSkeletonMesh, parseInspectInfo, parseInspectSkeletonAnimation, parseInspectZoneInteractions, parseInspectEnvironment, inspectDmsg, attachDataTableNames } from '../js/dat/inspect.js';
+import { parseInspectZoneTags } from '../js/dat/zonetags.js';
 import { SkeletonModal } from './SkeletonModal.jsx';
 import { RouteModal } from './RouteModal.jsx';
 import { UiMenuModal } from './UiMenuModal.jsx';
@@ -6492,6 +6493,8 @@ export default function App({ launch = null }) {
         table = parseInspectZoneInteractions(dataBufRef.current, res.offset);
       } else if (res?.isEnvironment || res?.type === 0x2F || res?.name === 'Environment') {
         table = parseInspectEnvironment(dataBufRef.current, res.offset);
+      } else if (res?.isZoneTags) {
+        table = parseInspectZoneTags(dataBufRef.current, res.offset);
       }
       if (!table?.rows) table = parseInspectDataTable(dataBufRef.current, res.offset);
     } catch (e) {

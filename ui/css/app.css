@@ -5614,6 +5614,15 @@ button.data-zone-tab.on .icon { color: var(--accent); }
 .data-res-zint.data-res-click:hover .data-detail { color: #b4ebe2; }
 .data-res-zint .data-tex-hint { color: #8fd4c8; }
 .data-res-zint.data-res-click:hover .data-tex-hint { color: #b4ebe2; }
+.data-res-ztags .data-kind,
+.data-res-ztags .data-id,
+.data-res-ztags .data-type,
+.data-res-ztags .data-detail { color: #f0c674; }
+.data-res-ztags .data-kind { opacity: 1; }
+.data-res-ztags.data-res-click:hover .data-kind,
+.data-res-ztags.data-res-click:hover .data-id,
+.data-res-ztags.data-res-click:hover .data-type,
+.data-res-ztags.data-res-click:hover .data-detail { color: #ffe0a3; }
 .data-res-env .data-kind,
 .data-res-env .data-id,
 .data-res-env .data-type,

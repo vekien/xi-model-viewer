@@ -15,6 +15,7 @@ import { inspectAsHex, inspectUserDat } from './userdat.js';
 import { itemTableForPath } from './known.js';
 import { itemDatRecords, itemFormat, sniffItemDat } from '../database.js';
 import { describeGenerator } from '../particle/fields.js';
+import { peekZoneTags } from './zonetags.js';
 
 /** Section type-code -> name (xi-tools SECTION_TYPE_NAMES / xim SectionType). */
 export const SECTION_TYPE_NAMES = {
@@ -2049,6 +2050,7 @@ const PEEKS = {
   0x04: peekDataTable,
   0x06: peekRoute,
   0x07: peekRoutine,
+  0x0D: peekZoneTags,
   0x19: peekKeyFrames,
   0x1C: peekZoneDef,
   0x1F: peekParticleMesh,
@@ -2917,7 +2919,7 @@ export function inspectDat(buffer, path = '') {
   let sectionCount = 0;
   let dirCount = 0;
   let maxDepth = 0;
-  const summary = new Map();   // type code -> { count, bytes }
+  const summary = new Map();   // type code (or 'zoneTags') -> { type, name, icon, count, bytes }
 
   while (pos + 16 <= len) {
     const meta = dv.getUint32(pos + 4, true);
@@ -2970,6 +2972,9 @@ export function inspectDat(buffer, path = '') {
       let isZoneMesh = type === 0x2E;
       const isParticleGenerator = type === 0x05;
       let soundId = null;
+      let isZoneTags = false;   // only by its magic: 0x0D alone isn't ours
+      let name = typeName(type);
+      let icon = SECTION_TYPE_ICONS[type] ?? 'data_object';
       const peek = PEEKS[type];
       if (peek) {
         try {
@@ -2995,6 +3000,9 @@ export function inspectDat(buffer, path = '') {
           if (r?.isEnvironment) isEnvironment = true;
           if (r?.isZoneMesh) isZoneMesh = true;
           if (r?.soundId != null) soundId = r.soundId;
+          if (r?.isZoneTags) isZoneTags = true;
+          if (r?.name) name = r.name;
+          if (r?.icon) icon = r.icon;
         } catch { /* malformed header — list it plain */ }
       }
       // Structure tree shows the 4-char section id; use it as a lookup key when
@@ -3002,18 +3010,19 @@ export function inspectDat(buffer, path = '') {
       if (isTexture && !textureName && id.trim()) textureName = id.trim();
       const isSkeleton = type === 0x29;
       stack[stack.length - 1].children.push({
-        kind: 'res', id, type, name: typeName(type),
-        icon: SECTION_TYPE_ICONS[type] ?? 'data_object',
+        kind: 'res', id, type, name,
+        icon,
         size, offset: pos, flags, detail, textureName, isTexture,
         isSkeleton, skeletonKind: isSkeleton ? 'entity' : null,
         isSound, soundId, isZoneDef, isParticleGenerator, isRoute, isUiMenu,
         isUiElementGroup, isDataTable, isEffectRoutine, isSpriteSheet, isParticleMesh,
         isKeyFrame, isWeightedMesh, isSkeletonMesh, isInfo, isSkeletonAnimation,
-        isZoneInteractions, isEnvironment, isZoneMesh,
+        isZoneInteractions, isEnvironment, isZoneMesh, isZoneTags,
       });
-      const agg = summary.get(type) ?? { count: 0, bytes: 0 };
+      const aggKey = isZoneTags ? 'zoneTags' : type;
+      const agg = summary.get(aggKey) ?? { type, name, icon, count: 0, bytes: 0 };
       agg.count++; agg.bytes += size;
-      summary.set(type, agg);
+      summary.set(aggKey, agg);
     }
 
     sectionCount++;
@@ -3040,12 +3049,7 @@ export function inspectDat(buffer, path = '') {
     warnings.push(`${(len - coveredBytes).toLocaleString()} unparsed bytes after the last section`);
   }
 
-  const summaryRows = [...summary.entries()]
-    .map(([type, agg]) => ({
-      type, name: typeName(type),
-      icon: SECTION_TYPE_ICONS[type] ?? 'data_object',
-      count: agg.count, bytes: agg.bytes,
-    }))
+  const summaryRows = [...summary.values()]
     .sort((a, b) => b.count - a.count || a.type - b.type);
 
   return {
