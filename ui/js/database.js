@@ -241,6 +241,13 @@ export const DMSG_GROUPS = [
       dm('moonPhases', 'Moon Phases', 'ROM/165/82.DAT', 'ROM/165/68.DAT', ['name']),
       // Rows 0–7 words from east clockwise, 8–23 compass N … NNW (EN in both files).
       dm('headings', 'Directions', 'ROM/165/81.DAT', 'ROM/165/67.DAT', ['name']),
+      // Not d_msg: ROM/188 zone → pattern tables and 2160-day patterns
+      // (js/dbRecords.js). Parts in order 66, 67, 77, 78; shared by both clients.
+      {
+        key: 'zoneWeather', label: 'Zone Weather', kind: 'weather',
+        names: 'zones', weatherNames: 'weather',
+        parts: ['ROM/188/66.DAT', 'ROM/188/67.DAT', 'ROM/188/77.DAT', 'ROM/188/78.DAT'].map((en) => ({ en, jp: en })),
+      },
     ],
   },
   {
@@ -277,6 +284,12 @@ export const MENU_TABLES = [
   },
 ];
 
+/** Blue Magic points, family, level and type (ROM/118/113.DAT, js/dbRecords.js). */
+export const BLU_TABLE = {
+  key: 'bluData', label: 'Blue Magic Data', kind: 'blu', names: 'spells', labels: 'uiLabels',
+  parts: [{ en: 'ROM/118/113.DAT', jp: 'ROM/118/113.DAT' }],
+};
+
 /** Tree shown in the explorer: Items, Spells & Abilities, then the d_msg groups (and the name lists among them). `hidden` tables stay out of it. */
 export const DB_TREE = [
   {
@@ -285,7 +298,7 @@ export const DB_TREE = [
   },
   {
     key: 'magic', label: 'Spells & Abilities', icon: 'auto_awesome',
-    tables: MENU_TABLES.map((t) => ({ ...t, kind: 'menu' })),
+    tables: [...MENU_TABLES.map((t) => ({ ...t, kind: 'menu' })), BLU_TABLE],
   },
   ...DMSG_GROUPS.map((g) => ({ ...g, tables: g.tables.map((t) => ({ ...t, kind: t.kind ?? 'dmsg' })) })),
 ];

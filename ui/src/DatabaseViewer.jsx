@@ -6,6 +6,7 @@ import {
   decodeItemIcon, dmsgTableFromJson, findDbTable, hexOf, itemBlockAt, itemTableFromJson, menuTableFromJson,
   namesTableFromJson, parseDmsgTable, parseItemTable, parseMenuTable, parseNamesTable, subNamesFor, tablePaths, ITEM_FLAGS, ITEM_LAYOUTS,
 } from '../js/database.js';
+import { parseBlueMagic, parseZoneWeather } from '../js/dbRecords.js';
 import { Tooltip } from './Tooltip.jsx';
 import { DatabaseFilter } from './DatabaseFilter.jsx';
 import { DatabaseExportModal } from './DatabaseExportModal.jsx';
@@ -83,7 +84,9 @@ async function loadTable(table, lang, settings) {
 
   let doc;
   let source;
-  const pre = await readPrebuilt(table, lang, settings).catch(() => null);
+  // The binary record tables are never baked; read them straight from the DATs.
+  const binary = table.kind === 'weather' || table.kind === 'blu';
+  const pre = binary ? null : await readPrebuilt(table, lang, settings).catch(() => null);
   if (pre) {
     if (table.kind === 'items') doc = itemTableFromJson(pre.json, table);
     else if (table.kind === 'menu') doc = menuTableFromJson(pre.json, table);
@@ -111,6 +114,16 @@ async function loadTable(table, lang, settings) {
       const help = await loadTable(findDbTable(table.help), lang, settings).catch(() => null);
       doc = parseMenuTable(buffers[0], table, names?.doc, help?.doc);
       if (!doc) throw new Error(`${parts[0].rel} has no ${table.tag} section`);
+    } else if (table.kind === 'weather') {
+      if (!buffers.some(Boolean)) throw new Error('none of the ROM/188 weather DATs could be read');
+      const zones = await loadTable(findDbTable(table.names), lang, settings).catch(() => null);
+      const wx = await loadTable(findDbTable(table.weatherNames), lang, settings).catch(() => null);
+      const [hiZones, hiPatterns, loZones, loPatterns] = buffers;
+      doc = parseZoneWeather({ hiZones, hiPatterns, loZones, loPatterns }, table, zones?.doc, wx?.doc);
+    } else if (table.kind === 'blu') {
+      const spells = await loadTable(findDbTable(table.names), lang, settings).catch(() => null);
+      const labels = await loadTable(findDbTable(table.labels), lang, settings).catch(() => null);
+      doc = parseBlueMagic(buffers[0], table, spells?.doc, labels?.doc);
     } else if (table.kind === 'names') {
       doc = parseNamesTable(buffers[0], table);
       if (!doc) throw new Error(`${parts[0].rel} is not an event-message name list`);
@@ -140,6 +153,7 @@ async function partBuffer(entry, part, settings) {
 const STAT_COLS = ['HP', 'MP', 'STR', 'DEX', 'VIT', 'AGI', 'INT', 'MND', 'CHR'];
 
 function columnsFor(doc) {
+  if (doc.columns) return doc.columns;
   if (doc.kind === 'items') {
     const L = doc.layout;
     const cols = [
@@ -333,7 +347,7 @@ export function DatabaseViewer({
         const id = +idm[1];
         // A name list's rows are addressed by id (mob_skill_id = row + 256): its row
         // index would match a second, unrelated name.
-        out = out.filter((r) => r.id === id || (doc.kind !== 'names' && r.idx === id));
+        out = out.filter((r) => r.id === id || (doc.kind !== 'names' && doc.kind !== 'records' && r.idx === id));
       } else {
         const terms = q.split(/\s+/).filter(Boolean);
         out = out.filter((r) => {
@@ -644,6 +658,7 @@ function DetailCard({ row, entry, table, lang, settings, fileIdOf, onStatus }) {
   const isItem = entry?.doc?.kind === 'items';
   const isMenu = entry?.doc?.kind === 'menu';
   const isNames = entry?.doc?.kind === 'names';
+  const isRecords = entry?.doc?.kind === 'records';
   const isRecord = isItem && ITEM_LAYOUTS.has(entry.doc.layout);
   const part = entry?.parts?.[row.part ?? 0];
   const rel = part?.rel ?? '';
@@ -712,7 +727,7 @@ function DetailCard({ row, entry, table, lang, settings, fileIdOf, onStatus }) {
         <div className="db-detail-title">
           <div className="db-detail-name">{row.name || (isItem ? `Item ${row.id}` : isMenu ? `Record ${row.idx}` : `Row ${row.idx}`)}</div>
           <div className="db-detail-sub mono">
-            {isItem || isNames ? `id ${row.id}` : `#${row.idx}`}
+            {isItem || isNames || isRecords ? `id ${row.id}` : `#${row.idx}`}
             {' · '}
             {rel}
             {fileId != null ? ` · file ${fileId}` : ''}
@@ -808,7 +823,27 @@ function DetailCard({ row, entry, table, lang, settings, fileIdOf, onStatus }) {
           </>
         )}
 
-        {!isItem && !isMenu && !isNames && (
+        {isRecords && (
+          <>
+            <div className="db-section">Fields</div>
+            <div className="db-kv">
+              {entry.doc.columns.map((c) => (
+                <FieldRow key={c.key} label={c.label} value={cellText(row[c.key])} pre />
+              ))}
+            </div>
+            {entry.doc.note && (
+              <>
+                <div className="db-section">About this table</div>
+                <div className="db-kv">
+                  <FieldRow label="note" value={entry.doc.note} pre />
+                  {(entry.doc.warnings || []).map((w) => <FieldRow key={w} label="warning" value={w} pre />)}
+                </div>
+              </>
+            )}
+          </>
+        )}
+
+        {!isItem && !isMenu && !isNames && !isRecords && (
           <>
             <div className="db-section">Sub-strings</div>
             <div className="db-kv">
