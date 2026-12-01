@@ -8,6 +8,15 @@ Releases and Windows builds: https://github.com/vekien/xi-model-viewer/releases
 
 ---
 
+## [Unreleased]
+
+### Database
+- **World & Calendar** in Assets › Database: Zone Names, Zone Short Names, Zone Search Names, Regions, Weather (name + adjective), Days, Moon Phases and Directions (was Headings), from the client's ROM/165 name lists
+- **Client UI Text**: Login Messages, Error Messages, Confirmations & Status, Chat & Filters, Menu Help, Window Titles and Mixed Labels (currencies, RoE text, Unity leaders, AH categories) from ROM/165
+- **Job Abbreviations**, **Slot Commands** (with the ear1/ear2/ring1/ring2 aliases) and **Alter Ego Points** (ROM/384/120–121) in Names & Text
+- **Celestites** (ROM/387/14 EN, 13 JP, ids 30720–31743) shown in Items; it was hidden as all placeholders. Placeholder slots are dropped by their header flags, since the Japanese ones carry a copy of another item's text
+- Japanese job names read ROM/165/64 instead of the English table
+
 ## [1.14.0] — 2026-11-30
 
 [Full changelog](https://github.com/vekien/xi-model-viewer/compare/v1.13.0...v1.14.0)

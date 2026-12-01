@@ -19,10 +19,11 @@ const ITEM_LAYOUT_LABELS = {
 /**
  * DATs outside the database registry with a known role. XISTRING pools are the
  * client's menu/system strings (xi-tools docs/dats/ROM_97_menu_strings.md); the
- * ROM/327 and ROM/384 files are the emote command table and the two small
- * lookup tables registered at file ids 96–98 (ROM/384/118 arrived with the
- * 10 September 2026 update). The ROM/27 monster ability name tables come from the
- * registry (Mob Skill Names).
+ * ROM/327 file is the emote command table. ROM/384/118 and 119 are the Alter
+ * Ego points menu's binary halves (118: 128 × u32 per-entry data, arrived with
+ * the 10 September 2026 update; 119: 8 groups × 16 entry ids); its names and
+ * help (120 JA / 121 EN) come from the registry, as do the ROM/27 monster
+ * ability name tables (Mob Skill Names).
  */
 export const EXTRA_KNOWN_DATS = [
   ['ROM/97/8.DAT', 'Strings'], ['ROM/97/18.DAT', 'Strings'], ['ROM/97/19.DAT', 'Strings'],

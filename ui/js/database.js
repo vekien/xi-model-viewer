@@ -89,10 +89,12 @@ export const ITEM_TABLES = [
   },
   {
     // Added by the 10 September 2026 retail update: a fresh 1024-slot general
-    // table, all placeholders at launch. A legacy install has no such file.
-    // Hidden from the Database tree until the table has a real entry; the
-    // registry row stays so the DAT browser can badge and open the files.
-    key: 'items7', label: 'Items 7 (Sept 10, 2026)', layout: 'general', hidden: true,
+    // table (header only 0x1C bytes). It now holds the five Celestites
+    // (30720–30722, 30724, 30725). Placeholder slots carry flags 0xF042
+    // (named ones 0xE042): EN names them ".", but JP fills them with a copy of
+    // item 1536 "T. Leather Missive", so they are dropped by flags, not name.
+    // Key kept as `items7` so baked JSON from xi-tools still matches.
+    key: 'items7', label: 'Celestites', layout: 'general', placeholderFlags: 0xf042,
     parts: [{ en: 'ROM/387/14.DAT', jp: 'ROM/387/13.DAT', range: [30720, 31743] }],
   },
   {
@@ -185,7 +187,9 @@ export const DMSG_GROUPS = [
       dm('keyitems', 'Key Items', 'ROM/175/35.DAT', 'ROM/175/34.DAT', ['id', 'category', 'unk2', 'unk3', 'name', 'plural', 'description'],
         ['id', 'name', 'description']),
       dm('titles', 'Titles', 'ROM/180/78.DAT', 'ROM/180/77.DAT', ['name']),
-      dm('jobs', 'Jobs', 'ROM/165/86.DAT', 'ROM/165/86.DAT', ['name']),
+      // JP job names are ROM/165/64 (entry 23 blank; EN has "???").
+      dm('jobs', 'Jobs', 'ROM/165/86.DAT', 'ROM/165/64.DAT', ['name']),
+      dm('jobAbbr', 'Job Abbreviations', 'ROM/165/87.DAT', null, ['name']),
       dm('spells', 'Spell Names', 'ROM/181/73.DAT', 'ROM/181/69.DAT', ['name']),
       dm('spellHelp', 'Spell Help', 'ROM/181/75.DAT', 'ROM/181/71.DAT', HELP_SUBS),
       dm('abilities', 'Ability Names', 'ROM/181/72.DAT', 'ROM/181/68.DAT', ['name']),
@@ -201,7 +205,10 @@ export const DMSG_GROUPS = [
         key: 'mobSkills', label: 'Mob Skill Names', kind: 'names', firstId: 256,
         parts: [{ en: 'ROM/27/80.DAT', jp: 'ROM/27/79.DAT' }],
       },
+      // Row order is the equipment-menu grid, not the server's slot ids.
       dm('slots', 'Equipment Slots', 'ROM/175/33.DAT', 'ROM/175/32.DAT', ['name']),
+      // The 16 slot command words plus the ear1/ear2/ring1/ring2 aliases; EN only.
+      dm('slotCommands', 'Slot Commands', 'ROM/175/31.DAT', null, ['name']),
       dm('augments', 'Augment Attributes', 'ROM/220/58.DAT', 'ROM/220/57.DAT', ['format']),
       dm('merits', 'Merit Points', 'ROM/169/75.DAT', 'ROM/169/74.DAT', ['text']),
       dm('jobPoints', 'Job Points', 'ROM/314/62.DAT', 'ROM/314/61.DAT', ['text']),
@@ -211,8 +218,45 @@ export const DMSG_GROUPS = [
       dm('emoteHelp', 'Emote Help', 'ROM/327/124.DAT', 'ROM/327/123.DAT', ['text']),
       dm('chatHelp', 'Chat Commands', 'ROM/173/89.DAT', 'ROM/173/88.DAT', ['text']),
       dm('mazeRunes', 'Maze Rune Help', 'ROM/219/86.DAT', 'ROM/219/85.DAT', HELP_SUBS),
-      dm('headings', 'Headings', 'ROM/165/81.DAT', 'ROM/165/67.DAT', ['name']),
       dm('servers', 'Server Names', 'ROM/333/34.DAT', 'ROM/333/33.DAT', ['name']),
+      // Alter Ego points menu: id n → name at row 2n, help at row 2n+1. Ids 1–7
+      // are the groups, 8+ the entries; unused ids keep developer placeholders.
+      dm('alterEgo', 'Alter Ego Points', 'ROM/384/121.DAT', 'ROM/384/120.DAT', ['text']),
+    ],
+  },
+  // ROM/165: the client's own name lists and UI text. JA block 53–68, EN block
+  // 69–87 (EN = JA + 16 for 69–78; the EN-only zone variants and job
+  // abbreviations have no JA twin). 71 and 73 (EN) / 57 (JA) are XISTRING, not
+  // d_msg, and stay in the DAT inspector.
+  {
+    key: 'world', label: 'World & Calendar', icon: 'public',
+    tables: [
+      dm('zones', 'Zone Names', 'ROM/165/84.DAT', 'ROM/165/63.DAT', ['name']),
+      dm('zonesShort', 'Zone Short Names', 'ROM/165/83.DAT', null, ['name']),
+      dm('zonesSearch', 'Zone Search Names', 'ROM/165/85.DAT', null, ['name']),
+      dm('regions', 'Regions', 'ROM/165/78.DAT', 'ROM/165/62.DAT', ['name']),
+      // EN: name + adjective. JA: rows 0–19 names, 20–39 the internal codes.
+      dm('weather', 'Weather', 'ROM/165/79.DAT', 'ROM/165/65.DAT', ['name', 'adjective'], ['name']),
+      dm('days', 'Days', 'ROM/165/80.DAT', 'ROM/165/66.DAT', ['name']),
+      dm('moonPhases', 'Moon Phases', 'ROM/165/82.DAT', 'ROM/165/68.DAT', ['name']),
+      // Rows 0–7 words from east clockwise, 8–23 compass N … NNW (EN in both files).
+      dm('headings', 'Directions', 'ROM/165/81.DAT', 'ROM/165/67.DAT', ['name']),
+    ],
+  },
+  {
+    key: 'uiText', label: 'Client UI Text', icon: 'forum',
+    tables: [
+      dm('uiLogin', 'Login Messages', 'ROM/165/69.DAT', 'ROM/165/53.DAT', ['text']),
+      // 0–65 lobby/login errors, 66–200 in-game "can't do that" messages.
+      dm('uiErrors', 'Error Messages', 'ROM/165/70.DAT', 'ROM/165/54.DAT', ['text']),
+      dm('uiConfirm', 'Confirmations & Status', 'ROM/165/72.DAT', 'ROM/165/56.DAT', ['text']),
+      dm('uiChat', 'Chat & Filters', 'ROM/165/74.DAT', 'ROM/165/58.DAT', ['text']),
+      // 722–1111 currency descriptions, 1099–1111 celestite help.
+      dm('uiHelp', 'Menu Help', 'ROM/165/75.DAT', 'ROM/165/59.DAT', ['text']),
+      dm('uiTitles', 'Window Titles', 'ROM/165/76.DAT', 'ROM/165/60.DAT', ['text']),
+      // Race/slot/skill tags, monster families (63–81), Magical/Physical
+      // (82/83), RoE text, currency names, AH categories, Unity leaders.
+      dm('uiLabels', 'Mixed Labels', 'ROM/165/77.DAT', 'ROM/165/61.DAT', ['text']),
     ],
   },
 ];
@@ -854,6 +898,14 @@ export function parseItemDatRaw(buffer, layout, lang = 'en') {
 }
 
 /**
+ * A slot the table marks as unused by its header flags (`placeholderFlags`),
+ * for tables whose placeholders carry real-looking text in one language.
+ */
+function isPlaceholderItem(raw, table) {
+  return table?.placeholderFlags != null && raw?.flags === table.placeholderFlags;
+}
+
+/**
  * Build the item table document from its parts' buffers (in registry order).
  * `buffers[i]` may be null for a missing part.
  */
@@ -867,7 +919,10 @@ export function parseItemTable(buffers, table, lang = 'en') {
     const r = parseItemDatRaw(buf, layout, lang);
     strides.push(r.stride);
     blocks += r.blocks;
-    for (const { idx, raw } of r.rows) rows.push(hydrateItemRow(raw, layout, part, idx, r.stride));
+    for (const { idx, raw } of r.rows) {
+      if (isPlaceholderItem(raw, table)) continue;
+      rows.push(hydrateItemRow(raw, layout, part, idx, r.stride));
+    }
   });
   const stride = strides.find(Boolean) ?? ITEM_BLOCK;
   return { kind: 'items', layout, rows, blocks, stride, strides, format: itemFormat(stride), table };
@@ -882,7 +937,9 @@ export function itemTableFromJson(json, table) {
   const strides = Array.isArray(json.strides) ? json.strides : [];
   const stride = json.stride ?? strides.find(Boolean) ?? ITEM_BLOCK;
   const strideFor = (part) => strides[part] ?? stride;
-  const rows = (json.rows || []).map((r) => hydrateItemRow(r.raw ?? r, layout, r.part ?? 0, r.idx, strideFor(r.part ?? 0)));
+  const rows = (json.rows || [])
+    .filter((r) => !isPlaceholderItem(r.raw ?? r, table))
+    .map((r) => hydrateItemRow(r.raw ?? r, layout, r.part ?? 0, r.idx, strideFor(r.part ?? 0)));
   return { kind: 'items', layout, rows, blocks: json.blocks ?? rows.length, stride, strides, format: itemFormat(stride), table };
 }
 
