@@ -101,9 +101,7 @@ export const ITEM_TABLES = [
     // table. Placeholders at launch; it now holds the Celestites (30720–30722,
     // 30724, 30725). The rest are placeholders — "." in English, a copy of
     // item 1536 (T. Leather Missive) in Japanese. A legacy install has no such file.
-    // Placeholder slots carry header flags 0xF042 (named ones 0xE042); they are
-    // dropped by flags, since the Japanese ones would pass a name check.
-    key: 'items7', label: 'Celestites', layout: 'general', placeholderFlags: 0xf042,
+    key: 'items7', label: 'Celestites', layout: 'general',
     parts: [{ en: 'ROM/387/14.DAT', jp: 'ROM/387/13.DAT', range: [30720, 31743] }],
   },
   {
@@ -1058,14 +1056,6 @@ export function parseItemDatRaw(buffer, layout, lang = 'en') {
  * Build the item table document from its parts' buffers (in registry order).
  * `buffers[i]` may be null for a missing part.
  */
-/**
- * A slot the table marks as unused by its header flags (`placeholderFlags`),
- * for tables whose placeholders carry real-looking text in one language.
- */
-function isPlaceholderItem(raw, table) {
-  return table?.placeholderFlags != null && raw?.flags === table.placeholderFlags;
-}
-
 export function parseItemTable(buffers, table, lang = 'en') {
   const layout = table.layout || 'general';
   const rows = [];
@@ -1076,10 +1066,7 @@ export function parseItemTable(buffers, table, lang = 'en') {
     const r = parseItemDatRaw(buf, layout, lang);
     strides.push(r.stride);
     blocks += r.blocks;
-    for (const { idx, raw } of r.rows) {
-      if (isPlaceholderItem(raw, table)) continue;
-      rows.push(hydrateItemRow(raw, layout, part, idx, r.stride));
-    }
+    for (const { idx, raw } of r.rows) rows.push(hydrateItemRow(raw, layout, part, idx, r.stride));
   });
   const stride = strides.find(Boolean) ?? ITEM_BLOCK;
   return { kind: 'items', layout, rows, blocks, stride, strides, format: itemFormat(stride), table };
@@ -1094,9 +1081,7 @@ export function itemTableFromJson(json, table) {
   const strides = Array.isArray(json.strides) ? json.strides : [];
   const stride = json.stride ?? strides.find(Boolean) ?? ITEM_BLOCK;
   const strideFor = (part) => strides[part] ?? stride;
-  const rows = (json.rows || [])
-    .filter((r) => !isPlaceholderItem(r.raw ?? r, table))
-    .map((r) => hydrateItemRow(r.raw ?? r, layout, r.part ?? 0, r.idx, strideFor(r.part ?? 0)));
+  const rows = (json.rows || []).map((r) => hydrateItemRow(r.raw ?? r, layout, r.part ?? 0, r.idx, strideFor(r.part ?? 0)));
   return { kind: 'items', layout, rows, blocks: json.blocks ?? rows.length, stride, strides, format: itemFormat(stride), table };
 }
 

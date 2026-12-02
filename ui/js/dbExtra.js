@@ -179,17 +179,6 @@ const WEATHER_DAYS = 2160;
 const PATTERN_BYTES = WEATHER_DAYS * 3;
 const SLOT_KEYS = ['usual', 'common', 'rare'];
 
-/**
- * Index into a pattern's 2160 days for an Earth time: Vana'diel days since the
- * clock's base, 2002-01-01 00:00 JST (Earth 1009810800 s), mod 2160 —
- * Vana'diel runs 25× Earth time. This is how LandSandBoat picks the day's
- * weather; not yet checked against retail.
- */
-export function weatherDayIndex(earthMs = Date.now()) {
-  const days = Math.floor(((earthMs / 1000 - 1009810800) * 25) / 86400);
-  return ((days % WEATHER_DAYS) + WEATHER_DAYS) % WEATHER_DAYS;
-}
-
 /** "Sunshine 62% · Clouds 38%" for one slot of a pattern. */
 function slotSummary(pat, slot) {
   const counts = new Map();
@@ -208,7 +197,6 @@ async function zoneWeather(buffers, table, lang, need) {
   const [lowZones, lowPats, highZones, highPats] = buffers.map(u8);
   if (!lowZones || !lowPats || !highZones || !highPats) throw new Error('weather DATs missing');
   const zones = await need('zones').catch(() => null);
-  const day = weatherDayIndex();
   const sets = [
     { zones: lowZones, pats: lowPats, first: 0, last: 99, file: 'ROM/27/78' },
     { zones: highZones, pats: highPats, first: 100, last: 299, file: 'ROM/188/67' },
@@ -227,12 +215,6 @@ async function zoneWeather(buffers, table, lang, need) {
         name, pattern, patternFile: `${s.file} #${pattern}`,
       };
       SLOT_KEYS.forEach((k, slot) => { row[k] = slotSummary(pat, slot); });
-      // Today's three slots, e.g. "Rain / Squalls" (empty slots left out).
-      row.today = [0, 1, 2]
-        .map((slot) => pat[day * 3 + slot])
-        .filter((w) => w !== 0xff)
-        .map((w) => WEATHER_NAMES[w] ?? `#${w}`)
-        .join(' / ');
       rows.push(row);
     }
   }
@@ -240,7 +222,6 @@ async function zoneWeather(buffers, table, lang, need) {
     { key: 'id', label: 'Zone', w: 56, num: true },
     { key: 'name', label: 'Name', w: 220 },
     { key: 'pattern', label: 'Pattern', w: 64, num: true },
-    { key: 'today', label: `Today (day ${day})`, w: 170 },
     { key: 'usual', label: 'Usual', w: 260 },
     { key: 'common', label: 'Common', w: 260 },
     { key: 'rare', label: 'Rare', w: 220 },
