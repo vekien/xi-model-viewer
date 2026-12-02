@@ -38,12 +38,21 @@
  *    the length (file size − 4), byte 3 = 0x10 means every byte from offset 4
  *    on is XOR 0x80; then a u32 offset table (each value + 4 is a file
  *    offset, the first one also where the table ends) and NUL-terminated
- *    cp932 strings. Row i is id i + `firstId`.
+ *    cp932 strings. Row i is id i + `firstId`. The same container holds the
+ *    battle, emote and system message tables of ROM/27 (`decode: 'event'`
+ *    renders their control codes the way the zone dialog view does).
+ *
+ *  - A few record DATs with a layout of their own (status descriptions, the
+ *    auto-translate dictionary, zone weather, job point tables) are `grid`
+ *    tables: `parser` names a decoder in dbExtra.js, which returns its own
+ *    columns.
  *
  * `xi mv database` (xi-tools, src/xi/mv/xi_database.py) writes the same rows
  * out as JSON so the viewer can skip the 20 MB DAT reads; keep the two in
  * step when a layout changes. Nothing here touches the DOM.
  */
+
+import { decodeEventString } from './dat/zonedat.js';
 
 // ── registry ────────────────────────────────────────────────────────────────
 
@@ -89,10 +98,10 @@ export const ITEM_TABLES = [
   },
   {
     // Added by the 10 September 2026 retail update: a fresh 1024-slot general
-    // table, all placeholders at launch. A legacy install has no such file.
-    // Hidden from the Database tree until the table has a real entry; the
-    // registry row stays so the DAT browser can badge and open the files.
-    key: 'items7', label: 'Items 7 (Sept 10, 2026)', layout: 'general', hidden: true,
+    // table. Placeholders at launch; it now holds the Celestites (30720–30722,
+    // 30724, 30725). The rest are placeholders — "." in English, a copy of
+    // item 1536 (T. Leather Missive) in Japanese. A legacy install has no such file.
+    key: 'items7', label: 'Celestites', layout: 'general',
     parts: [{ en: 'ROM/387/14.DAT', jp: 'ROM/387/13.DAT', range: [30720, 31743] }],
   },
   {
@@ -139,6 +148,13 @@ const HELP_SUBS = ['help'];
 /** `subsJp` where the Japanese table's sub-strings differ from the English one's. */
 const dm = (key, label, en, jp, subs, subsJp) => ({ key, label, subs, subsJp, parts: [{ en, jp }] });
 
+/** An event-message table (ROM/27 and friends): kind 'names', control codes decoded. */
+const ev = (key, label, en, jp) => ({ key, label, kind: 'names', decode: 'event', parts: [{ en, jp }] });
+/** A record DAT decoded by `parser` in dbExtra.js. A part without `jp` is shared by both languages. */
+const grid = (key, label, parser, parts) => ({ key, label, kind: 'grid', parser, parts });
+/** An XISTRING string pool (plain text, FA 40 placeholders). `jp` defaults to the English file. */
+const xs = (key, label, en, jp) => grid(key, label, 'xistring', [{ en, jp: jp ?? en }]);
+
 /** The sub-string names of a d_msg table in one language. */
 export function subNamesFor(table, lang = 'en') {
   return (lang === 'jp' && table?.subsJp) || table?.subs || [];
@@ -153,6 +169,8 @@ export const DMSG_GROUPS = [
       dm('q_windurst', 'Windurst', 'ROM/176/62.DAT', 'ROM/176/48.DAT', QUEST_SUBS),
       dm('q_jeuno', 'Jeuno', 'ROM/176/63.DAT', 'ROM/176/49.DAT', QUEST_SUBS),
       dm('q_other', 'Other Areas', 'ROM/176/64.DAT', 'ROM/176/50.DAT', QUEST_SUBS),
+      // Kazham, Norg, Rabao and Voidwatch quests; the client's internal code is "FR".
+      dm('q_outlands', 'Outlands', 'ROM/176/65.DAT', 'ROM/176/51.DAT', QUEST_SUBS),
       dm('q_toau', 'Aht Urhgan', 'ROM/176/66.DAT', 'ROM/176/52.DAT', QUEST_SUBS),
       dm('q_wotg', 'Wings of the Goddess', 'ROM/196/6.DAT', 'ROM/196/3.DAT', QUEST_SUBS),
       dm('q_abyssea', 'Abyssea', 'ROM/242/64.DAT', 'ROM/242/63.DAT', QUEST_SUBS),
@@ -177,6 +195,7 @@ export const DMSG_GROUPS = [
       dm('m_asa', 'A Shantotto Ascension', 'ROM/223/13.DAT', 'ROM/223/11.DAT', QUEST_SUBS),
       dm('m_adoulin', 'Seekers of Adoulin', 'ROM/293/69.DAT', 'ROM/293/66.DAT', QUEST_SUBS),
       dm('m_rov', "Rhapsodies of Vana'diel", 'ROM/333/4.DAT', 'ROM/333/3.DAT', QUEST_SUBS),
+      dm('m_tvr', 'The Voracious Resurgence', 'ROM/364/36.DAT', 'ROM/364/35.DAT', QUEST_SUBS),
     ],
   },
   {
@@ -185,7 +204,9 @@ export const DMSG_GROUPS = [
       dm('keyitems', 'Key Items', 'ROM/175/35.DAT', 'ROM/175/34.DAT', ['id', 'category', 'unk2', 'unk3', 'name', 'plural', 'description'],
         ['id', 'name', 'description']),
       dm('titles', 'Titles', 'ROM/180/78.DAT', 'ROM/180/77.DAT', ['name']),
-      dm('jobs', 'Jobs', 'ROM/165/86.DAT', 'ROM/165/86.DAT', ['name']),
+      dm('jobs', 'Jobs', 'ROM/165/86.DAT', 'ROM/165/64.DAT', ['name']),
+      // Row = zone id (same order as Windower's zones).
+      dm('zones', 'Zone Names', 'ROM/165/84.DAT', 'ROM/165/63.DAT', ['name']),
       dm('spells', 'Spell Names', 'ROM/181/73.DAT', 'ROM/181/69.DAT', ['name']),
       dm('spellHelp', 'Spell Help', 'ROM/181/75.DAT', 'ROM/181/71.DAT', HELP_SUBS),
       dm('abilities', 'Ability Names', 'ROM/181/72.DAT', 'ROM/181/68.DAT', ['name']),
@@ -213,6 +234,100 @@ export const DMSG_GROUPS = [
       dm('mazeRunes', 'Maze Rune Help', 'ROM/219/86.DAT', 'ROM/219/85.DAT', HELP_SUBS),
       dm('headings', 'Headings', 'ROM/165/81.DAT', 'ROM/165/67.DAT', ['name']),
       dm('servers', 'Server Names', 'ROM/333/34.DAT', 'ROM/333/33.DAT', ['name']),
+      // Chocobo races, item info formats and every Mog Bonanza's name, as item text quotes them.
+      dm('eventNames', 'Event Names', 'ROM/187/69.DAT', 'ROM/187/66.DAT', ['name']),
+      // ROM/165 name lists (JA block 53–68, EN block 69–87). Row = the id the game uses.
+      dm('regions', 'Regions', 'ROM/165/78.DAT', 'ROM/165/62.DAT', ['name']),
+      dm('days', 'Day Names', 'ROM/165/80.DAT', 'ROM/165/66.DAT', ['name']),
+      dm('moonPhases', 'Moon Phases', 'ROM/165/82.DAT', 'ROM/165/68.DAT', ['name']),
+      // EN: name + adjective (sunny, squally …); JA: 0–19 names, 20–39 internal codes (fine, suny, clod …).
+      dm('weatherNames', 'Weather Names', 'ROM/165/79.DAT', 'ROM/165/65.DAT', ['name', 'adjective'], ['name']),
+      dm('jobAbbr', 'Job Abbreviations', 'ROM/165/87.DAT', 'ROM/165/87.DAT', ['name']),
+      // English only: the short display form (W.Ronfaure, no "[S]") and the /search form.
+      dm('zoneShort', 'Zone Short Names', 'ROM/165/83.DAT', 'ROM/165/83.DAT', ['name']),
+      dm('zoneSearch', 'Zone Search Names', 'ROM/165/85.DAT', 'ROM/165/85.DAT', ['name']),
+      // Old (ToAU-era) XISTRING pool: compact zone codes (PhanauetCh, WRonfaure, SSandOria …), zones 0–255.
+      xs('zoneAbbr', 'Zone Abbreviations', 'ROM/97/54.DAT'),
+      // Mixed labels: race/slot/skill tags, monster families 63–81, RoE text 108–135,
+      // currencies 136–219 and 350–524, AH categories 220–285, Unity 395–453.
+      dm('labels', 'Labels', 'ROM/165/77.DAT', 'ROM/165/61.DAT', ['text']),
+      // English only: the 16 slots plus the ear1/ear2/ring1/ring2 aliases, as text commands take them.
+      dm('slotCommands', 'Equipment Slot Commands', 'ROM/175/31.DAT', 'ROM/175/31.DAT', ['name']),
+      // 831 words sorted by length then alphabet (EN/FR/DE mixed): most likely the chocobo name picker.
+      dm('chocoboWords', 'Chocobo Name Words', 'ROM/202/48.DAT', 'ROM/202/48.DAT', ['word']),
+      // Adjective / noun words in EN, FR and DE: random monster names (Pankration / Monstrosity, not confirmed).
+      dm('monsterWords', 'Monster Name Words', 'ROM/187/95.DAT', 'ROM/187/95.DAT', ['word']),
+    ],
+  },
+  {
+    // Client interface text: ROM/165 (JA 53–60 / EN 69–76), the old ROM/97 pools, and a few small ones.
+    key: 'interface', label: 'Interface Text', icon: 'web',
+    tables: [
+      dm('uiFrontEnd', 'Front-end Messages', 'ROM/165/69.DAT', 'ROM/165/53.DAT', ['text']),
+      // 0–65 lobby/login errors ("Error code: POL-%04d"), 66–200 in-game "can't do that" messages.
+      dm('uiErrors', 'Error Messages', 'ROM/165/70.DAT', 'ROM/165/54.DAT', ['text']),
+      // No Japanese file seen (ROM/165/55 would be its slot).
+      xs('uiLobby', 'Lobby Progress', 'ROM/165/71.DAT'),
+      dm('uiMessages', 'Interface Messages', 'ROM/165/72.DAT', 'ROM/165/56.DAT', ['text']),
+      xs('uiFormats', 'Format Strings', 'ROM/165/73.DAT', 'ROM/165/57.DAT'),
+      dm('uiChat', 'Chat Channels & Filters', 'ROM/165/74.DAT', 'ROM/165/58.DAT', ['text']),
+      // Menu help; 722–1111 currency descriptions, 1099–1111 Trust Ascension celestite help.
+      dm('uiMenuHelp', 'Menu Help', 'ROM/165/75.DAT', 'ROM/165/59.DAT', ['text']),
+      dm('uiTitles', 'Window Titles', 'ROM/165/76.DAT', 'ROM/165/60.DAT', ['text']),
+      // Hours / minutes / seconds / days with plural forms, his/her/their.
+      xs('uiTimeUnits', 'Time Units', 'ROM/118/103.DAT', 'ROM/118/102.DAT'),
+      // ToAU-era copies: job abbreviations up to COR (then 222 … FFF), race / gender names.
+      xs('oldJobAbbr', 'Job Abbreviations (old)', 'ROM/118/104.DAT'),
+      xs('raceNames', 'Race Names', 'ROM/118/105.DAT'),
+      // Character creation / user file messages (disk space, name entry, delete character …).
+      xs('charCreate', 'Character Creation', 'ROM/159/61.DAT', 'ROM/159/60.DAT'),
+      // Old ROM/97 pools, English only (their Japanese twins are not mapped one to one).
+      xs('oldLoginErrors', 'Login Errors (old)', 'ROM/97/35.DAT'),
+      xs('oldStatusMessages', 'Status Messages (old)', 'ROM/97/37.DAT'),
+      xs('oldInvitations', 'Invitation Texts (old)', 'ROM/97/38.DAT'),
+      xs('searchFilters', 'Search Filters', 'ROM/97/40.DAT'),
+      xs('searchColumns', 'Search Columns', 'ROM/97/52.DAT'),
+    ],
+  },
+  {
+    // Event-message containers (kind 'names'): one string per id, FFXI control
+    // codes rendered as {actor}-style placeholders. Lower file number = Japanese.
+    key: 'messages', label: 'Messages', icon: 'chat',
+    tables: [
+      ev('battleMessages', 'Battle Messages', 'ROM/27/72.DAT', 'ROM/27/71.DAT'),
+      ev('systemMessages', 'System Messages', 'ROM/27/76.DAT', 'ROM/27/75.DAT'),
+      ev('emoteMessages', 'Emote Messages', 'ROM/27/70.DAT', 'ROM/27/69.DAT'),
+      ev('battlePopups', 'Battle Pop-ups', 'ROM/27/68.DAT', 'ROM/27/67.DAT'),
+      ev('logSkills', 'Skill Names (log)', 'ROM/27/66.DAT', 'ROM/27/65.DAT'),
+      ev('logStatus', 'Status Names (log)', 'ROM/27/74.DAT', 'ROM/27/73.DAT'),
+      ev('unityLines', 'Unity Leader Lines', 'ROM/337/68.DAT', 'ROM/337/67.DAT'),
+      // Anniversary minigame text (objectives, quiz states, Moogle tips, the event song).
+      dm('eventMinigames', 'Event Minigames', 'ROM/333/16.DAT', 'ROM/333/15.DAT', ['text']),
+    ],
+  },
+  {
+    // Record DATs with a layout of their own, decoded by dbExtra.js (kind 'grid').
+    key: 'gamedata', label: 'Game Data', icon: 'dataset',
+    tables: [
+      grid('statusInfo', 'Status Descriptions', 'statusInfo', [{ en: 'ROM/119/57.DAT', jp: 'ROM/0/12.DAT' }]),
+      grid('autoTranslate', 'Auto-Translate', 'autoTranslate', [{ en: 'ROM/168/25.DAT', jp: 'ROM/168/24.DAT' }]),
+      grid('zoneWeather', 'Zone Weather', 'zoneWeather', [
+        { en: 'ROM/27/77.DAT' }, { en: 'ROM/27/78.DAT' }, { en: 'ROM/188/66.DAT' }, { en: 'ROM/188/67.DAT' },
+      ]),
+      grid('jobPointCategories', 'Job Point Categories', 'jobPointCategories', [
+        { en: 'ROM/314/59.DAT' }, { en: 'ROM/314/60.DAT' },
+      ]),
+      grid('jobGiftUnlocks', 'Job Point Gift Unlocks', 'jobGiftUnlocks', [
+        { en: 'ROM/324/59.DAT', jp: 'ROM/324/58.DAT' }, { en: 'ROM/324/60.DAT' },
+      ]),
+      // 118 per-entry data (u16 position, u8 cost, u8 max), 119 menu groups, 121 EN / 120 JA text (id n → 2n name, 2n+1 help).
+      grid('alterEgoPoints', 'Alter Ego Points', 'alterEgoPoints', [
+        { en: 'ROM/384/121.DAT', jp: 'ROM/384/120.DAT' }, { en: 'ROM/384/118.DAT' }, { en: 'ROM/384/119.DAT' },
+      ]),
+      // Points, monster family, level and magical/physical of every blue magic spell (spell 512 + record).
+      grid('blueMagic', 'Blue Magic', 'blueMagic', [{ en: 'ROM/165/113.DAT' }]),
+      // Same 640 descriptions as Status Descriptions, with a different icon set.
+      grid('statusInfo2', 'Status Descriptions (icon set 2)', 'statusInfo', [{ en: 'ROM/287/81.DAT', jp: 'ROM/287/80.DAT' }]),
     ],
   },
 ];
@@ -244,6 +359,85 @@ export const DB_TREE = [
     tables: MENU_TABLES.map((t) => ({ ...t, kind: 'menu' })),
   },
   ...DMSG_GROUPS.map((g) => ({ ...g, tables: g.tables.map((t) => ({ ...t, kind: t.kind ?? 'dmsg' })) })),
+];
+
+/**
+ * DATs that were opened and identified (AltanaViewer Rosetta report, Dec 2026)
+ * but deliberately get no Database table — kept here so nobody has to look
+ * into them again. The DAT browser badges them with `badge`.
+ *
+ *  - German / French copies: the EU client ships every text table in four
+ *    languages. The Database only shows English and Japanese; adding a
+ *    language means a third/fourth path per table plus the EU accent bytes
+ *    (`85 xx` → Latin-1 xx + 0x21, already mapped in zonedat's CHAR_OVERRIDE).
+ *    "assumed" = identified by position next to its EN/JA pair, not opened.
+ *  - Legacy: old copies the current tables replace.
+ *  - Empty: 4-byte all-zero placeholders (and the like).
+ *  - Not text: binary tables of unknown meaning.
+ *
+ * Zone companions are labelled by FTABLE id (zonedat.js), not here: ROM/27/64
+ * and ROM/342/93, for one, are the NPC lists of zones 255 (Abyssea - Empyreal
+ * Paradox) and 290 (Desuetia - Empyreal Paradox).
+ */
+const span = (folder, from, to = from) => Array.from({ length: to - from + 1 }, (_, i) => `ROM/${folder}/${from + i}.DAT`);
+export const UNREGISTERED_DATS = [
+  // ── German ──
+  { badge: 'Strings (DE)', paths: span(176, 77, 95), note: 'German copies of the ROM/176 quest/mission and text tables (assumed, except 79–81)' },
+  { badge: 'Strings (DE)', paths: span(176, 97, 100), note: 'German copies (assumed)' },
+  { badge: 'Strings (DE)', paths: ['ROM/176/79.DAT', 'ROM/176/81.DAT'], note: 'German XISTRING: lobby progress (= ROM/97/36), invitation formats (= ROM/97/38)' },
+  { badge: 'Strings (DE)', paths: ['ROM/176/80.DAT'], note: 'German status messages (273, = ROM/97/37 extended)' },
+  { badge: 'Auto-translate (DE)', paths: ['ROM/176/96.DAT'], note: 'German auto-translate (lang byte 3), same 42 categories as ROM/168/25' },
+  { badge: 'Items (DE)', paths: span(176, 101, 106), note: 'German item tables: 101 general, 102 usable, 103 weapons, 104 armor, 105 puppet, 106 currency' },
+  { badge: 'Data (DE)', paths: ['ROM/176/107.DAT'], note: 'German status descriptions (= ROM/119/57)' },
+  { badge: 'Strings (DE)', paths: span(176, 109, 123), note: 'German copies (assumed)' },
+  { badge: 'Strings (DE)', paths: span(167, 109, 115), note: 'German ROM/27 tables: 109 skills, 110 pop-ups, 111 emotes, 112 battle, 113 status (log), 114 system, 115 mob skills' },
+  // ── French ──
+  { badge: 'Strings (FR)', paths: span(178, 16, 34), note: 'French copies of the ROM/176 tables (assumed, except 18–20)' },
+  { badge: 'Strings (FR)', paths: span(178, 36, 39), note: 'French copies (assumed)' },
+  { badge: 'Strings (FR)', paths: span(178, 47, 62), note: 'French copies (assumed)' },
+  { badge: 'Auto-translate (FR)', paths: ['ROM/178/35.DAT'], note: 'French auto-translate (lang byte 4; every entry has a second, accent-free string)' },
+  { badge: 'Items (FR)', paths: span(178, 40, 45), note: 'French item tables: 40 general, 41 usable, 42 weapons, 43 armor, 44 puppet, 45 currency' },
+  { badge: 'Data (FR)', paths: ['ROM/178/46.DAT'], note: 'French status descriptions (= ROM/119/57)' },
+  { badge: 'Strings (FR)', paths: span(167, 118, 121), note: 'French ROM/27 tables: 118 emotes, 119 battle, 120 status (log), 121 system' },
+  // ── German + French pairs next to an EN/JA table ──
+  { badge: 'Items (DE/FR)', paths: span(301, 116, 117), note: 'DE/FR of ROM/301/115 (general 8704+)' },
+  { badge: 'Items (DE/FR)', paths: span(286, 74, 75), note: 'DE/FR armor 25600–28671 (3072 × 0xC00 records)' },
+  { badge: 'Items (DE/FR)', paths: span(217, 25, 26), note: 'DE/FR Maze Mongers' },
+  { badge: 'Items (DE/FR)', paths: [...span(288, 68, 69), ...span(288, 81, 82)], note: 'DE/FR Monstrosity species / instincts' },
+  { badge: 'Items (DE/FR)', paths: [...span(307, 17, 18), ...span(307, 25, 26)], note: 'DE/FR RoE objectives / categories' },
+  { badge: 'Data (DE/FR)', paths: span(287, 82, 83), note: 'DE/FR status descriptions, icon set 2 (= ROM/287/81)' },
+  { badge: 'Strings (DE/FR)', paths: ['ROM/187/72.DAT', 'ROM/187/75.DAT'], note: 'DE/FR event names (= ROM/187/69)' },
+  { badge: 'Strings (DE/FR)', paths: ['ROM/187/73.DAT', 'ROM/187/76.DAT'], note: 'DE/FR soulplate attributes (= ROM/187/70)' },
+  { badge: 'Strings (EU)', paths: span(171, 5, 8), note: 'EU client helpers: 5 race names, 6 search columns, 7 German articles, 8 French articles' },
+  {
+    badge: 'Strings (DE/FR)',
+    paths: [
+      ...span(181, 76, 83), ...span(180, 79, 80), ...span(180, 103, 104), ...span(188, 39, 40), ...span(196, 9, 14),
+      ...span(222, 19, 20), ...span(223, 14, 17), ...span(242, 65, 66), ...span(293, 72, 77), ...span(311, 75, 76),
+      ...span(314, 63, 64), ...span(219, 87, 88), ...span(220, 59, 60),
+    ],
+    note: 'DE/FR copies of the spell/ability, title, status, family, WotG, ACP, AMK/ASA, Abyssea, Adoulin, Trust, job point, maze rune and augment tables (assumed by position)',
+  },
+  // ── Zone data ──
+  { badge: 'NPC names', paths: ['ROM/185/78.DAT'], note: 'd_msg, 11 entries: "unknown", the nine Valkyries (Rossweisse … Brunhilde), Odin — NPC names of an instanced zone, not a general name list' },
+  // ── Legacy ──
+  { badge: 'Legacy', paths: ['ROM/118/113.DAT', 'ROM/118/115.DAT'], note: 'Old (ToAU-era) quest/mission/key-item lists in `menu` format, JA / EN; strings rotated per string ([1,7,2,6,3][|pc(b0) − pc(b1)| mod 5])' },
+  { badge: 'Legacy', paths: ['ROM/118/116.DAT'], note: 'Old spell (512 × 0x60) / ability (1024 × 0x30) records with English names inline' },
+  { badge: 'Legacy', paths: span(119, 54, 56), note: 'Old title list (512 × 0x40), old ability records (1024 × 0x400), old spell records (768 × 0x400, JA + EN names)' },
+  { badge: 'Legacy', paths: ['ROM/76/23.DAT'], note: 'Old auto-translate, EN + JA in one file, 38 categories' },
+  { badge: 'Legacy', paths: [...span(97, 24, 33), ...span(97, 42, 46), ...span(97, 49, 51), 'ROM/97/53.DAT', ...span(97, 55, 57)], note: 'ToAU-era XISTRING pools (menu help, directions, weather, days, moon, jobs, nations, zones); ROM/165 has the current tables' },
+  // ── Empty / not text ──
+  {
+    badge: 'Empty',
+    paths: [
+      ...span(167, 116, 117), 'ROM/167/122.DAT', 'ROM/324/83.DAT', ...span(332, 107, 108), ...span(337, 64, 65),
+      ...span(342, 87, 92), ...span(353, 59, 60), ...span(354, 114, 115), ...span(355, 9, 10), ...span(355, 37, 38),
+      ...span(355, 52, 53),
+    ],
+    note: '4-byte all-zero placeholders (324/83: 512 zero bytes)',
+  },
+  { badge: 'Empty', paths: [...span(361, 90, 91), ...span(378, 104, 105), ...span(364, 108, 109)], note: 'Probably 4-byte placeholders (same pattern; not opened)' },
+  { badge: 'Data', paths: span(67, 108, 115), note: '"OC:01.00" tables, 12-byte (0, key, value) records; 8 files, one per race/gender? Meaning unknown' },
 ];
 
 export function findDbTable(key) {
@@ -463,8 +657,12 @@ export function decodeCp932(u8) {
  * Item text carries client-side glyph codes that are not Shift-JIS: 0xEF
  * 0x1F..0x26 are the eight element icons ("� -20" in a naive decode is
  * Ice-20). Anything else in the 0xEF/0xFD lead-byte space is dropped rather
- * than left as U+FFFD.
+ * than left as U+FFFD. A Shift-JIS character's second byte is stepped over,
+ * so a kanji whose trail byte happens to be 0xEF or 0xFD (会 = 89 EF) stays
+ * whole.
  */
+const isSjisLead = (c) => (c >= 0x81 && c <= 0x9f) || (c >= 0xe0 && c <= 0xfc);
+
 export function decodeItemText(u8) {
   if (!u8?.length) return '';
   let out = '';
@@ -474,12 +672,14 @@ export function decodeItemText(u8) {
   };
   for (let i = 0; i < u8.length; i++) {
     const c = u8[i];
-    if (c === 0xef && i + 1 < u8.length) {
+    if (c === 0xef && i + 1 < u8.length && u8[i + 1] < 0x40) {
       const k = u8[i + 1] - 0x1f;
       flush(i);
       if (k >= 0 && k < ELEMENT_GLYPHS.length) out += ELEMENT_GLYPHS[k];
       i += 1;
       run = i + 1;
+    } else if (isSjisLead(c) && c !== 0xfd && i + 1 < u8.length) {
+      i += 1;
     } else if (c === 0xfd && i + 1 < u8.length) {
       // Auto-translate bracket; the payload is a 4-byte id we can't resolve.
       flush(i);
@@ -1077,6 +1277,15 @@ export function parseNamesTable(buffer, table) {
   for (let i = 0; i < num; i++) {
     const s = dv.getUint32(4 + i * 4, true) + 4;
     const e = i + 1 < num ? dv.getUint32(8 + i * 4, true) + 4 : bytes.length;
+    if (table?.decode === 'event') {
+      let end = Math.min(e, bytes.length);
+      while (end > s && bytes[end - 1] === 0) end--;
+      const raw = s < end ? bytes.subarray(s, end) : new Uint8Array(0);
+      // The closing prompt (▼) ends nearly every message; the grid does not need it.
+      const name = decodeEventString(raw, { refs: true }).text.replace(/▼\s*$/, '').trimEnd();
+      rows.push({ idx: i, id: i + firstId, offset: s, length: raw.length, name });
+      continue;
+    }
     const text = s <= e && e <= bytes.length ? cstrBytes(bytes.subarray(0, e), s) : null;
     rows.push({ idx: i, id: i + firstId, offset: s, length: text?.length ?? 0, name: decodeItemText(text) });
   }

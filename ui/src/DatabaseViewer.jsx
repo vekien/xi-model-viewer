@@ -4,8 +4,10 @@ import { backend } from '../js/backend.js';
 import { gameCandidates, normRel } from '../js/gamePath.js';
 import {
   decodeItemIcon, dmsgTableFromJson, findDbTable, hexOf, itemBlockAt, itemTableFromJson, menuTableFromJson,
-  namesTableFromJson, parseDmsgTable, parseItemTable, parseMenuTable, parseNamesTable, subNamesFor, tablePaths, ITEM_FLAGS, ITEM_LAYOUTS,
+  namesTableFromJson, parseDmsgTable, parseItemTable, parseMenuTable, parseNamesTable, subNamesFor, tablePaths,
+  ITEM_FLAGS, ITEM_LAYOUTS,
 } from '../js/database.js';
+import { parseGridTable } from '../js/dbExtra.js';
 import { Tooltip } from './Tooltip.jsx';
 import { DatabaseFilter } from './DatabaseFilter.jsx';
 import { DatabaseExportModal } from './DatabaseExportModal.jsx';
@@ -83,7 +85,8 @@ async function loadTable(table, lang, settings) {
 
   let doc;
   let source;
-  const pre = await readPrebuilt(table, lang, settings).catch(() => null);
+  // Grid tables are always decoded from the DATs (xi mv database does not bake them).
+  const pre = table.kind === 'grid' ? null : await readPrebuilt(table, lang, settings).catch(() => null);
   if (pre) {
     if (table.kind === 'items') doc = itemTableFromJson(pre.json, table);
     else if (table.kind === 'menu') doc = menuTableFromJson(pre.json, table);
@@ -105,7 +108,14 @@ async function loadTable(table, lang, settings) {
       }
     }
     if (table.kind === 'items') doc = parseItemTable(buffers, table, lang);
-    else if (table.kind === 'menu') {
+    else if (table.kind === 'grid') {
+      // A grid decoder can borrow names from other tables (status names, zones, …).
+      const need = async (key) => {
+        const t = findDbTable(key);
+        return t ? (await loadTable(t, lang, settings)).doc : null;
+      };
+      doc = await parseGridTable(buffers, table, lang, need);
+    } else if (table.kind === 'menu') {
       // Names and help: the language's d_msg tables, loaded (and cached) like any other.
       const names = await loadTable(findDbTable(table.names), lang, settings).catch(() => null);
       const help = await loadTable(findDbTable(table.help), lang, settings).catch(() => null);
@@ -213,6 +223,7 @@ function columnsFor(doc) {
     cols.push({ key: 'help', label: 'Help', w: 460 });
     return cols;
   }
+  if (doc.kind === 'grid') return doc.columns;
   if (doc.kind === 'names') {
     return [
       { key: 'id', label: 'ID', w: 64, num: true },
@@ -644,6 +655,7 @@ function DetailCard({ row, entry, table, lang, settings, fileIdOf, onStatus }) {
   const isItem = entry?.doc?.kind === 'items';
   const isMenu = entry?.doc?.kind === 'menu';
   const isNames = entry?.doc?.kind === 'names';
+  const isGrid = entry?.doc?.kind === 'grid';
   const isRecord = isItem && ITEM_LAYOUTS.has(entry.doc.layout);
   const part = entry?.parts?.[row.part ?? 0];
   const rel = part?.rel ?? '';
@@ -712,7 +724,7 @@ function DetailCard({ row, entry, table, lang, settings, fileIdOf, onStatus }) {
         <div className="db-detail-title">
           <div className="db-detail-name">{row.name || (isItem ? `Item ${row.id}` : isMenu ? `Record ${row.idx}` : `Row ${row.idx}`)}</div>
           <div className="db-detail-sub mono">
-            {isItem || isNames ? `id ${row.id}` : `#${row.idx}`}
+            {isItem || isNames || isGrid ? `id ${row.id}` : `#${row.idx}`}
             {' · '}
             {rel}
             {fileId != null ? ` · file ${fileId}` : ''}
@@ -808,7 +820,20 @@ function DetailCard({ row, entry, table, lang, settings, fileIdOf, onStatus }) {
           </>
         )}
 
-        {!isItem && !isMenu && !isNames && (
+        {isGrid && (
+          <>
+            <div className="db-section">Fields</div>
+            <div className="db-kv">
+              {entry.doc.columns.map((c) => {
+                const v = row[c.key];
+                if (v == null || v === '') return null;
+                return <FieldRow key={c.key} label={c.label} value={String(v)} pre />;
+              })}
+            </div>
+          </>
+        )}
+
+        {!isItem && !isMenu && !isNames && !isGrid && (
           <>
             <div className="db-section">Sub-strings</div>
             <div className="db-kv">
