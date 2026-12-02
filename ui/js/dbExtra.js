@@ -43,6 +43,11 @@
  *  - XISTRING pools (ROM/165/71, 73, ROM/97, ROM/118/102–105, ROM/159/60–61):
  *    read with the DAT inspector's decoder, one row per string.
  *
+ *  - Blue Magic — ROM/165/113: 256 × 6 bytes, record i = spell 512 + i:
+ *    index, blue magic points (255 = no spell), index, monster family
+ *    (1-based into the Labels table, entry 62 + v), level learned (255 = none),
+ *    0 magical / 1 physical (Labels 82 / 83).
+ *
  *  - NPC-list files outside the zone folders (ROM/27/64, ROM/342/93):
  *    32-byte records, char[28] name + u32 entity id.
  */
@@ -336,6 +341,40 @@ async function alterEgoPoints(buffers, table, lang) {
   ], rows);
 }
 
+// ── blue magic ──────────────────────────────────────────────────────────────
+
+const BLU_FIRST = 512;
+
+async function blueMagic(buffers, table, lang, need) {
+  const bytes = u8(buffers[0]);
+  if (!bytes || bytes.length < 6) throw new Error('not a blue magic table');
+  const [spells, labels] = await Promise.all(['spells', 'labels'].map((k) => need(k).catch(() => null)));
+  const rows = [];
+  const n = Math.floor(bytes.length / 6);
+  for (let i = 0; i < n; i++) {
+    const r = bytes.subarray(i * 6, i * 6 + 6);
+    const [, points, , family, level, physical] = r;
+    if (points === 0xff && level === 0xff) continue;
+    const id = BLU_FIRST + i;
+    rows.push({
+      idx: i, id, offset: i * 6, length: 6,
+      name: textOf(spells, id),
+      points: points === 0xff ? null : points,
+      level: level === 0xff ? null : level,
+      family: textOf(labels, 62 + family) || (family ? `#${family}` : ''),
+      kind: textOf(labels, physical ? 83 : 82) || (physical ? 'Physical' : 'Magical'),
+    });
+  }
+  return doc(table, [
+    { key: 'id', label: 'Spell', w: 64, num: true },
+    { key: 'name', label: 'Name', w: 220 },
+    { key: 'level', label: 'Lvl', w: 48, num: true },
+    { key: 'points', label: 'Points', w: 60, num: true },
+    { key: 'family', label: 'Family', w: 130 },
+    { key: 'kind', label: 'Type', w: 90 },
+  ], rows);
+}
+
 // ── XISTRING pools / NPC lists ──────────────────────────────────────────────
 
 async function xistring(buffers, table) {
@@ -367,7 +406,7 @@ async function npcList(buffers, table) {
 /** `table.parser` → decoder. */
 export const GRID_PARSERS = {
   statusInfo, autoTranslate, zoneWeather, jobPointCategories, jobGiftUnlocks,
-  alterEgoPoints, xistring, npcList,
+  alterEgoPoints, xistring, npcList, blueMagic,
 };
 
 /** Decode a grid table; `need(key)` resolves to another table's doc. */

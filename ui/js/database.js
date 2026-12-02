@@ -326,6 +326,8 @@ export const DMSG_GROUPS = [
       grid('alterEgoPoints', 'Alter Ego Points', 'alterEgoPoints', [
         { en: 'ROM/384/121.DAT', jp: 'ROM/384/120.DAT' }, { en: 'ROM/384/118.DAT' }, { en: 'ROM/384/119.DAT' },
       ]),
+      // Points, monster family, level and magical/physical of every blue magic spell (spell 512 + record).
+      grid('blueMagic', 'Blue Magic', 'blueMagic', [{ en: 'ROM/165/113.DAT' }]),
       // Same 640 descriptions as Status Descriptions, with a different icon set.
       grid('statusInfo2', 'Status Descriptions (icon set 2)', 'statusInfo', [{ en: 'ROM/287/81.DAT', jp: 'ROM/287/80.DAT' }]),
       // NPC-list format (char[28] name + u32 id): entities that belong to no single zone.
@@ -377,9 +379,6 @@ export const DB_TREE = [
  *  - Legacy: old copies the current tables replace.
  *  - Empty: 4-byte all-zero placeholders (and the like).
  *  - Not text: binary tables of unknown meaning.
- *
- * Still to find: the Blue Magic spell table (256 × 6 bytes: points, monster
- * family, level, magical/physical) was seen as "113.DAT" with no folder.
  */
 const span = (folder, from, to = from) => Array.from({ length: to - from + 1 }, (_, i) => `ROM/${folder}/${from + i}.DAT`);
 export const UNREGISTERED_DATS = [
