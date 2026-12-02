@@ -115,7 +115,7 @@ async function loadTable(table, lang, settings) {
       doc = parseMenuTable(buffers[0], table, names?.doc, help?.doc);
       if (!doc) throw new Error(`${parts[0].rel} has no ${table.tag} section`);
     } else if (table.kind === 'weather') {
-      if (!buffers.some(Boolean)) throw new Error('none of the ROM/188 weather DATs could be read');
+      if (!buffers.some(Boolean)) throw new Error('none of the zone weather DATs (ROM/188/66–67, ROM/27/77–78) could be read');
       const zones = await loadTable(findDbTable(table.names), lang, settings).catch(() => null);
       const wx = await loadTable(findDbTable(table.weatherNames), lang, settings).catch(() => null);
       const [hiZones, hiPatterns, loZones, loPatterns] = buffers;

@@ -241,12 +241,12 @@ export const DMSG_GROUPS = [
       dm('moonPhases', 'Moon Phases', 'ROM/165/82.DAT', 'ROM/165/68.DAT', ['name']),
       // Rows 0–7 words from east clockwise, 8–23 compass N … NNW (EN in both files).
       dm('headings', 'Directions', 'ROM/165/81.DAT', 'ROM/165/67.DAT', ['name']),
-      // Not d_msg: ROM/188 zone → pattern tables and 2160-day patterns
-      // (js/dbRecords.js). Parts in order 66, 67, 77, 78; shared by both clients.
+      // Not d_msg: zone → pattern tables and 2160-day patterns (js/dbRecords.js).
+      // Parts in order ROM/188/66, 188/67, 27/77, 27/78; shared by both clients.
       {
         key: 'zoneWeather', label: 'Zone Weather', kind: 'weather',
         names: 'zones', weatherNames: 'weather',
-        parts: ['ROM/188/66.DAT', 'ROM/188/67.DAT', 'ROM/188/77.DAT', 'ROM/188/78.DAT'].map((en) => ({ en, jp: en })),
+        parts: ['ROM/188/66.DAT', 'ROM/188/67.DAT', 'ROM/27/77.DAT', 'ROM/27/78.DAT'].map((en) => ({ en, jp: en })),
       },
     ],
   },

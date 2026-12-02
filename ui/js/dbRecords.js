@@ -3,9 +3,10 @@
  * d_msg name tables. Each parser returns a `records` document that carries its
  * own `columns`, so the Database grid, filter and export need no per-table code.
  *
- *  - Zone weather (ROM/188): two zone → pattern tables and two pattern files.
- *      66.DAT  256 × u8, index = zone id − 100 → pattern in 67.DAT
- *      77.DAT  256 × u8, index = zone id       → pattern in 78.DAT
+ *  - Zone weather: two zone → pattern tables and two pattern files.
+ *      ROM/188/66  256 × u8, index = zone id − 100 → pattern in ROM/188/67
+ *      ROM/27/77   256 × u8, index = zone id       → pattern in ROM/27/78
+ *    (ROM/188/77–78 are effect files, not weather.)
  *    A pattern is 6480 bytes: 2160 days × 3 weather ids (slot 0 always set,
  *    slots 1 and 2 0xFF when empty). Read here as normal / common / rare; the
  *    DAT holds no chances. Day index: see weatherDayIndex.
@@ -86,7 +87,7 @@ function slotCounts(pattern) {
 
 /**
  * Build the Zone Weather document.
- * @param {{ hiZones, hiPatterns, loZones, loPatterns }} bufs  66, 67, 77, 78 (any may be null)
+ * @param {{ hiZones, hiPatterns, loZones, loPatterns }} bufs  188/66, 188/67, 27/77, 27/78 (any may be null)
  * @param {object|null} zonesDoc    Zone Names d_msg document (row idx = zone id)
  * @param {object|null} weatherDoc  Weather d_msg document (row idx = weather id)
  * @param {number} [earthMs]        clock for the Today columns
@@ -98,7 +99,7 @@ export function parseZoneWeather(bufs, table, zonesDoc = null, weatherDoc = null
   const day = weatherDayIndex(earthMs);
 
   const sets = [
-    { zones: bufs.loZones, patterns: bufs.loPatterns, file: 'ROM/188/78', first: 0, last: 99, base: 0, part: 2 },
+    { zones: bufs.loZones, patterns: bufs.loPatterns, file: 'ROM/27/78', first: 0, last: 99, base: 0, part: 2 },
     { zones: bufs.hiZones, patterns: bufs.hiPatterns, file: 'ROM/188/67', first: 100, last: 299, base: 100, part: 0 },
   ];
   const rows = [];
