@@ -38,12 +38,21 @@
  *    the length (file size − 4), byte 3 = 0x10 means every byte from offset 4
  *    on is XOR 0x80; then a u32 offset table (each value + 4 is a file
  *    offset, the first one also where the table ends) and NUL-terminated
- *    cp932 strings. Row i is id i + `firstId`.
+ *    cp932 strings. Row i is id i + `firstId`. The same container holds the
+ *    battle, emote and system message tables of ROM/27 (`decode: 'event'`
+ *    renders their control codes the way the zone dialog view does).
+ *
+ *  - A few record DATs with a layout of their own (status descriptions, the
+ *    auto-translate dictionary, zone weather, job point tables) are `grid`
+ *    tables: `parser` names a decoder in dbExtra.js, which returns its own
+ *    columns.
  *
  * `xi mv database` (xi-tools, src/xi/mv/xi_database.py) writes the same rows
  * out as JSON so the viewer can skip the 20 MB DAT reads; keep the two in
  * step when a layout changes. Nothing here touches the DOM.
  */
+
+import { decodeEventString } from './dat/zonedat.js';
 
 // ── registry ────────────────────────────────────────────────────────────────
 
@@ -139,6 +148,11 @@ const HELP_SUBS = ['help'];
 /** `subsJp` where the Japanese table's sub-strings differ from the English one's. */
 const dm = (key, label, en, jp, subs, subsJp) => ({ key, label, subs, subsJp, parts: [{ en, jp }] });
 
+/** An event-message table (ROM/27 and friends): kind 'names', control codes decoded. */
+const ev = (key, label, en, jp) => ({ key, label, kind: 'names', decode: 'event', parts: [{ en, jp }] });
+/** A record DAT decoded by `parser` in dbExtra.js. A part without `jp` is shared by both languages. */
+const grid = (key, label, parser, parts) => ({ key, label, kind: 'grid', parser, parts });
+
 /** The sub-string names of a d_msg table in one language. */
 export function subNamesFor(table, lang = 'en') {
   return (lang === 'jp' && table?.subsJp) || table?.subs || [];
@@ -153,6 +167,8 @@ export const DMSG_GROUPS = [
       dm('q_windurst', 'Windurst', 'ROM/176/62.DAT', 'ROM/176/48.DAT', QUEST_SUBS),
       dm('q_jeuno', 'Jeuno', 'ROM/176/63.DAT', 'ROM/176/49.DAT', QUEST_SUBS),
       dm('q_other', 'Other Areas', 'ROM/176/64.DAT', 'ROM/176/50.DAT', QUEST_SUBS),
+      // Kazham, Norg, Rabao and Voidwatch quests; the client's internal code is "FR".
+      dm('q_outlands', 'Outlands', 'ROM/176/65.DAT', 'ROM/176/51.DAT', QUEST_SUBS),
       dm('q_toau', 'Aht Urhgan', 'ROM/176/66.DAT', 'ROM/176/52.DAT', QUEST_SUBS),
       dm('q_wotg', 'Wings of the Goddess', 'ROM/196/6.DAT', 'ROM/196/3.DAT', QUEST_SUBS),
       dm('q_abyssea', 'Abyssea', 'ROM/242/64.DAT', 'ROM/242/63.DAT', QUEST_SUBS),
@@ -177,6 +193,7 @@ export const DMSG_GROUPS = [
       dm('m_asa', 'A Shantotto Ascension', 'ROM/223/13.DAT', 'ROM/223/11.DAT', QUEST_SUBS),
       dm('m_adoulin', 'Seekers of Adoulin', 'ROM/293/69.DAT', 'ROM/293/66.DAT', QUEST_SUBS),
       dm('m_rov', "Rhapsodies of Vana'diel", 'ROM/333/4.DAT', 'ROM/333/3.DAT', QUEST_SUBS),
+      dm('m_tvr', 'The Voracious Resurgence', 'ROM/364/36.DAT', 'ROM/364/35.DAT', QUEST_SUBS),
     ],
   },
   {
@@ -185,7 +202,9 @@ export const DMSG_GROUPS = [
       dm('keyitems', 'Key Items', 'ROM/175/35.DAT', 'ROM/175/34.DAT', ['id', 'category', 'unk2', 'unk3', 'name', 'plural', 'description'],
         ['id', 'name', 'description']),
       dm('titles', 'Titles', 'ROM/180/78.DAT', 'ROM/180/77.DAT', ['name']),
-      dm('jobs', 'Jobs', 'ROM/165/86.DAT', 'ROM/165/86.DAT', ['name']),
+      dm('jobs', 'Jobs', 'ROM/165/86.DAT', 'ROM/165/64.DAT', ['name']),
+      // Row = zone id (same order as Windower's zones).
+      dm('zones', 'Zone Names', 'ROM/165/84.DAT', 'ROM/165/63.DAT', ['name']),
       dm('spells', 'Spell Names', 'ROM/181/73.DAT', 'ROM/181/69.DAT', ['name']),
       dm('spellHelp', 'Spell Help', 'ROM/181/75.DAT', 'ROM/181/71.DAT', HELP_SUBS),
       dm('abilities', 'Ability Names', 'ROM/181/72.DAT', 'ROM/181/68.DAT', ['name']),
@@ -213,6 +232,41 @@ export const DMSG_GROUPS = [
       dm('mazeRunes', 'Maze Rune Help', 'ROM/219/86.DAT', 'ROM/219/85.DAT', HELP_SUBS),
       dm('headings', 'Headings', 'ROM/165/81.DAT', 'ROM/165/67.DAT', ['name']),
       dm('servers', 'Server Names', 'ROM/333/34.DAT', 'ROM/333/33.DAT', ['name']),
+      // Chocobo races, item info formats and every Mog Bonanza's name, as item text quotes them.
+      dm('eventNames', 'Event Names', 'ROM/187/69.DAT', 'ROM/187/66.DAT', ['name']),
+    ],
+  },
+  {
+    // Event-message containers (kind 'names'): one string per id, FFXI control
+    // codes rendered as {actor}-style placeholders. Lower file number = Japanese.
+    key: 'messages', label: 'Messages', icon: 'chat',
+    tables: [
+      ev('battleMessages', 'Battle Messages', 'ROM/27/72.DAT', 'ROM/27/71.DAT'),
+      ev('systemMessages', 'System Messages', 'ROM/27/76.DAT', 'ROM/27/75.DAT'),
+      ev('emoteMessages', 'Emote Messages', 'ROM/27/70.DAT', 'ROM/27/69.DAT'),
+      ev('battlePopups', 'Battle Pop-ups', 'ROM/27/68.DAT', 'ROM/27/67.DAT'),
+      ev('logSkills', 'Skill Names (log)', 'ROM/27/66.DAT', 'ROM/27/65.DAT'),
+      ev('logStatus', 'Status Names (log)', 'ROM/27/74.DAT', 'ROM/27/73.DAT'),
+      ev('unityLines', 'Unity Leader Lines', 'ROM/337/68.DAT', 'ROM/337/67.DAT'),
+      // Anniversary minigame text (objectives, quiz states, Moogle tips, the event song).
+      dm('eventMinigames', 'Event Minigames', 'ROM/333/16.DAT', 'ROM/333/15.DAT', ['text']),
+    ],
+  },
+  {
+    // Record DATs with a layout of their own, decoded by dbExtra.js (kind 'grid').
+    key: 'gamedata', label: 'Game Data', icon: 'dataset',
+    tables: [
+      grid('statusInfo', 'Status Descriptions', 'statusInfo', [{ en: 'ROM/119/57.DAT', jp: 'ROM/0/12.DAT' }]),
+      grid('autoTranslate', 'Auto-Translate', 'autoTranslate', [{ en: 'ROM/168/25.DAT', jp: 'ROM/168/24.DAT' }]),
+      grid('zoneWeather', 'Zone Weather', 'zoneWeather', [
+        { en: 'ROM/27/77.DAT' }, { en: 'ROM/27/78.DAT' }, { en: 'ROM/188/66.DAT' }, { en: 'ROM/188/67.DAT' },
+      ]),
+      grid('jobPointCategories', 'Job Point Categories', 'jobPointCategories', [
+        { en: 'ROM/314/59.DAT' }, { en: 'ROM/314/60.DAT' },
+      ]),
+      grid('jobGiftUnlocks', 'Job Point Gift Unlocks', 'jobGiftUnlocks', [
+        { en: 'ROM/324/59.DAT', jp: 'ROM/324/58.DAT' }, { en: 'ROM/324/60.DAT' },
+      ]),
     ],
   },
 ];
@@ -245,6 +299,9 @@ export const DB_TREE = [
   },
   ...DMSG_GROUPS.map((g) => ({ ...g, tables: g.tables.map((t) => ({ ...t, kind: t.kind ?? 'dmsg' })) })),
 ];
+
+/** Quest / mission tables: the d_msg ones whose rows get a `repeatable` column. */
+export const isQuestTable = (table) => table?.subs === QUEST_SUBS;
 
 export function findDbTable(key) {
   for (const g of DB_TREE) {
@@ -463,8 +520,12 @@ export function decodeCp932(u8) {
  * Item text carries client-side glyph codes that are not Shift-JIS: 0xEF
  * 0x1F..0x26 are the eight element icons ("� -20" in a naive decode is
  * Ice-20). Anything else in the 0xEF/0xFD lead-byte space is dropped rather
- * than left as U+FFFD.
+ * than left as U+FFFD. A Shift-JIS character's second byte is stepped over,
+ * so a kanji whose trail byte happens to be 0xEF or 0xFD (会 = 89 EF) stays
+ * whole.
  */
+const isSjisLead = (c) => (c >= 0x81 && c <= 0x9f) || (c >= 0xe0 && c <= 0xfc);
+
 export function decodeItemText(u8) {
   if (!u8?.length) return '';
   let out = '';
@@ -474,12 +535,14 @@ export function decodeItemText(u8) {
   };
   for (let i = 0; i < u8.length; i++) {
     const c = u8[i];
-    if (c === 0xef && i + 1 < u8.length) {
+    if (c === 0xef && i + 1 < u8.length && u8[i + 1] < 0x40) {
       const k = u8[i + 1] - 0x1f;
       flush(i);
       if (k >= 0 && k < ELEMENT_GLYPHS.length) out += ELEMENT_GLYPHS[k];
       i += 1;
       run = i + 1;
+    } else if (isSjisLead(c) && c !== 0xfd && i + 1 < u8.length) {
+      i += 1;
     } else if (c === 0xfd && i + 1 < u8.length) {
       // Auto-translate bracket; the payload is a 4-byte id we can't resolve.
       flush(i);
@@ -985,6 +1048,8 @@ export function hydrateDmsgRow(row, table, lang = 'en') {
   (row.subs || []).forEach((s, k) => { row.fields[subNames[k] ?? `sub${k}`] = s; });
   const firstText = (row.subs || []).find((s) => typeof s === 'string' && s.trim());
   row.name = typeof row.fields.name === 'string' ? row.fields.name : (firstText ?? '');
+  // Quest and mission logs mark a repeatable entry with a leading "+".
+  if (table?.subs === QUEST_SUBS) row.repeatable = row.name.startsWith('+') ? 'yes' : '';
   return row;
 }
 
@@ -1077,6 +1142,15 @@ export function parseNamesTable(buffer, table) {
   for (let i = 0; i < num; i++) {
     const s = dv.getUint32(4 + i * 4, true) + 4;
     const e = i + 1 < num ? dv.getUint32(8 + i * 4, true) + 4 : bytes.length;
+    if (table?.decode === 'event') {
+      let end = Math.min(e, bytes.length);
+      while (end > s && bytes[end - 1] === 0) end--;
+      const raw = s < end ? bytes.subarray(s, end) : new Uint8Array(0);
+      // The closing prompt (▼) ends nearly every message; the grid does not need it.
+      const name = decodeEventString(raw, { refs: true }).text.replace(/▼\s*$/, '').trimEnd();
+      rows.push({ idx: i, id: i + firstId, offset: s, length: raw.length, name });
+      continue;
+    }
     const text = s <= e && e <= bytes.length ? cstrBytes(bytes.subarray(0, e), s) : null;
     rows.push({ idx: i, id: i + firstId, offset: s, length: text?.length ?? 0, name: decodeItemText(text) });
   }

@@ -520,8 +520,14 @@ function specialFor(cval) {
   return null;
 }
 
-/** Decode one de-obfuscated, NUL-stripped string → { text, opcodes }. */
-export function decodeEventString(raw) {
+/**
+ * Decode one de-obfuscated, NUL-stripped string → { text, opcodes }.
+ * `opts.refs`: also render the `01 01 xx` references the battle / emote /
+ * system message tables use — 0x10 the actor, 0x11 the target — as
+ * `{actor}` / `{target}` (`{ref:xx}` otherwise). The zone dialog view leaves
+ * them out, as before.
+ */
+export function decodeEventString(raw, opts = {}) {
   const out = [];
   const ops = [];
   let pending = [];   // raw bytes awaiting a Shift-JIS flush
@@ -544,6 +550,7 @@ export function decodeEventString(raw) {
       if (cval === 0x07) out.push('\n');
       else if (cval >= 0x7f31 && cval <= 0x7f37 && cval !== 0x7f34 && cval !== 0x7f35 && cval !== 0x7f36) out.push('▼\n');
       else if (cval === 0x7f34 || cval === 0x7f35 || cval === 0x7f36) out.push(`[auto ${params[0] ?? 0}s]\n`);
+      else if (opts.refs && cval === 0x0101) out.push(params[0] === 0x10 ? '{actor}' : params[0] === 0x11 ? '{target}' : `{ref:${(params[0] ?? 0).toString(16)}}`);
       else if (code === 7) out.push('{player}');
       else if (code === 8) out.push('{npc}');
       else if (DIALOG_CODE_NAMES[code] && code >= 6) out.push(`{${DIALOG_CODE_NAMES[code]}${params.length ? ':' + params.join(',') : ''}}`);

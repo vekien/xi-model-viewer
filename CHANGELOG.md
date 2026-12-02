@@ -8,6 +8,21 @@ Releases and Windows builds: https://github.com/vekien/xi-model-viewer/releases
 
 ---
 
+## [Unreleased]
+
+### Database
+- **Outlands** quests (`ROM/176/65.DAT` / `51`: Kazham, Norg, Rabao, Voidwatch) and **The Voracious Resurgence** missions (`ROM/364/36.DAT` / `35`). Quest and mission tables get a **Repeat** column: the log marks a repeatable entry with a leading `+`
+- **Messages** group: Battle Messages, System Messages, Emote Messages, Battle Pop-ups, Skill and Status Names as the battle log writes them (`ROM/27/65–76`), Unity Leader Lines (`ROM/337/67–68`) and the anniversary Event Minigames text (`ROM/333/15–16`). Control codes show as `{actor}`, `{target}`, `{number:1}` and so on; the id column is the message id. The English battle table leaves about half its ids as bare codes (the common hit / cast / defeat lines); only the Japanese table spells every one out
+- **Game Data** group:
+  - **Status Descriptions**: the help text for every status effect id (`ROM/119/57.DAT` / `ROM/0/12.DAT`), next to its name
+  - **Auto-Translate**: the whole dictionary (`ROM/168/25.DAT` / `24`), 42 categories, with the kana reading in Japanese, the chat code of each phrase, and job / spell / ability / zone references resolved to names
+  - **Zone Weather**: each zone's weather pattern (`ROM/27/77–78` for zones 0–99, `ROM/188/66–67` for 100–299) with how often each weather comes up as the usual, common and rare weather over the 2160-day cycle
+  - **Job Point Categories**: max level and cost step of every job's ten categories, in menu order (`ROM/314/59–60`)
+  - **Job Point Gift Unlocks**: every job's gifts with the job points spent that unlock them (`ROM/324/59–60`; the threshold table is the same for every job)
+- **Zone Names** (`ROM/165/84.DAT` / `63`) and **Event Names** (chocobo races, item info lines, every Mog Bonanza, `ROM/187/69.DAT` / `66`) in Names & Text
+- Japanese **Jobs** read `ROM/165/64.DAT`; they were reading the English table
+- Japanese text whose kanji has a second byte of `0xEF` or `0xFD` (会 and others) lost that character in item names and descriptions; it now decodes whole
+
 ## [1.14.0] — 2026-11-30
 
 [Full changelog](https://github.com/vekien/xi-model-viewer/compare/v1.13.0...v1.14.0)
