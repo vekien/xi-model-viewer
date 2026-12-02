@@ -47,14 +47,10 @@
  *    index, blue magic points (255 = no spell), index, monster family
  *    (1-based into the Labels table, entry 62 + v), level learned (255 = none),
  *    0 magical / 1 physical (Labels 82 / 83).
- *
- *  - NPC-list files outside the zone folders (ROM/27/64, ROM/342/93):
- *    32-byte records, char[28] name + u32 entity id.
  */
 
 import { decodeItemText, decodeMenuRecord, MENU_JOBS, parseDmsgTable } from './database.js';
 import { inspectXistring } from './dat/inspect.js';
-import { parseNpcList } from './dat/zonedat.js';
 
 const u8 = (buf) => (buf ? new Uint8Array(buf instanceof ArrayBuffer ? buf : buf.buffer) : null);
 const textOf = (doc, idx, sub = 0) => {
@@ -375,7 +371,7 @@ async function blueMagic(buffers, table, lang, need) {
   ], rows);
 }
 
-// ── XISTRING pools / NPC lists ──────────────────────────────────────────────
+// ── XISTRING pools ──────────────────────────────────────────────────────────
 
 async function xistring(buffers, table) {
   const info = inspectXistring(buffers[0]);
@@ -389,24 +385,10 @@ async function xistring(buffers, table) {
   ], rows);
 }
 
-async function npcList(buffers, table) {
-  const bytes = u8(buffers[0]);
-  if (!bytes || bytes.length % 32) throw new Error('not an NPC list');
-  const rows = parseNpcList(bytes).map((n) => ({
-    idx: n.index, id: n.index, offset: n.index * 32, length: 32,
-    name: n.name, entity: `0x${n.id.toString(16).padStart(8, '0')}`,
-  }));
-  return doc(table, [
-    { key: 'id', label: '#', w: 56, num: true },
-    { key: 'name', label: 'Name', w: 260 },
-    { key: 'entity', label: 'Entity id', w: 110, mono: true },
-  ], rows);
-}
-
 /** `table.parser` → decoder. */
 export const GRID_PARSERS = {
   statusInfo, autoTranslate, zoneWeather, jobPointCategories, jobGiftUnlocks,
-  alterEgoPoints, xistring, npcList, blueMagic,
+  alterEgoPoints, xistring, blueMagic,
 };
 
 /** Decode a grid table; `need(key)` resolves to another table's doc. */

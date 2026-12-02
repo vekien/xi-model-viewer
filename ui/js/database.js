@@ -328,9 +328,6 @@ export const DMSG_GROUPS = [
       grid('blueMagic', 'Blue Magic', 'blueMagic', [{ en: 'ROM/165/113.DAT' }]),
       // Same 640 descriptions as Status Descriptions, with a different icon set.
       grid('statusInfo2', 'Status Descriptions (icon set 2)', 'statusInfo', [{ en: 'ROM/287/81.DAT', jp: 'ROM/287/80.DAT' }]),
-      // NPC-list format (char[28] name + u32 id): entities that belong to no single zone.
-      grid('globalEntities', 'Global Entities', 'npcList', [{ en: 'ROM/27/64.DAT' }]),
-      grid('globalEntities2', 'Global Entities 2', 'npcList', [{ en: 'ROM/342/93.DAT' }]),
     ],
   },
 ];
@@ -418,6 +415,7 @@ export const UNREGISTERED_DATS = [
     note: 'DE/FR copies of the spell/ability, title, status, family, WotG, ACP, AMK/ASA, Abyssea, Adoulin, Trust, job point, maze rune and augment tables (assumed by position)',
   },
   // ── Zone data ──
+  { badge: 'NPC names', paths: ['ROM/27/64.DAT', 'ROM/342/93.DAT'], note: 'NPC-list format (char[28] name + u32 entity id): NPC names of a zone (Shinryu, Unity Master, Moogles … / Sempurne, Cait Sith, Dimensional Portal …), not a general name list' },
   { badge: 'NPC names', paths: ['ROM/185/78.DAT'], note: 'd_msg, 11 entries: "unknown", the nine Valkyries (Rossweisse … Brunhilde), Odin — NPC names of an instanced zone, not a general name list' },
   // ── Legacy ──
   { badge: 'Legacy', paths: ['ROM/118/113.DAT', 'ROM/118/115.DAT'], note: 'Old (ToAU-era) quest/mission/key-item lists in `menu` format, JA / EN; strings rotated per string ([1,7,2,6,3][|pc(b0) − pc(b1)| mod 5])' },
