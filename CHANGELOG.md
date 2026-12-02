@@ -20,6 +20,11 @@ Releases and Windows builds: https://github.com/vekien/xi-model-viewer/releases
   - **Job Point Categories**: max level and cost step of every job's ten categories, in menu order (`ROM/314/59–60`)
   - **Job Point Gift Unlocks**: every job's gifts with the job points spent that unlock them (`ROM/324/59–60`; the threshold table is the same for every job)
 - **Zone Names** (`ROM/165/84.DAT` / `63`) and **Event Names** (chocobo races, item info lines, every Mog Bonanza, `ROM/187/69.DAT` / `66`) in Names & Text
+- **Names & Text** adds Regions, Day Names, Moon Phases, Weather Names, Job Abbreviations, Zone Short / Search Names, Labels (currencies, RoE text, Unity, AH categories: `ROM/165/77–87` / `61–68`), Equipment Slot Commands (`ROM/175/31`), Zone Abbreviations (`ROM/97/54`), Valkyrie Names (`ROM/185/78`), Chocobo Name Words (`ROM/202/48`) and Monster Name Words (`ROM/187/95`)
+- **Interface Text** group: the client's own interface strings — front-end and error messages, lobby progress, interface messages, format strings, chat channels and filters, menu help, window titles (`ROM/165/69–76` / `53–60`), time units, race names, character creation, and the old ROM/97 login / status / invitation / search pools
+- **Game Data** adds Alter Ego Points (`ROM/384/118–121`), a second set of status descriptions (`ROM/287/80–81`, same text, other icons) and two lists of entities that belong to no single zone (`ROM/27/64`, `ROM/342/93`)
+- **Celestites** (`ROM/387/14` / `13`, the 10 September 2026 table) is no longer hidden
+- The DAT browser badges German / French copies, legacy copies and empty placeholders that were looked at and left out of the Database (`UNREGISTERED_DATS` in `database.js` keeps the list)
 - Japanese **Jobs** read `ROM/165/64.DAT`; they were reading the English table
 - Japanese text whose kanji has a second byte of `0xEF` or `0xFD` (会 and others) lost that character in item names and descriptions; it now decodes whole
 

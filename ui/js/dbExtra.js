@@ -34,9 +34,22 @@
  *  - Job point gift unlocks — ROM/324/59 (EN) / 58 (JA) text, 22 jobs × 512
  *    entries, name at 512·job + 2·slot, description +1; ROM/324/60: 256 × u16
  *    job points spent per slot (0 = no gift), the same for every job.
+ *
+ *  - Alter Ego points — ROM/384/121 (EN) / 120 (JA) text, id n → name at
+ *    entry 2n, help at 2n+1; ROM/384/119: 8 groups × 36 bytes (u32 group id,
+ *    16 × u16 entry ids); ROM/384/118: 128 × u32 by id (u16 position in its
+ *    group, u8 points per step, u8 max upgrade).
+ *
+ *  - XISTRING pools (ROM/165/71, 73, ROM/97, ROM/118/102–105, ROM/159/60–61):
+ *    read with the DAT inspector's decoder, one row per string.
+ *
+ *  - NPC-list files outside the zone folders (ROM/27/64, ROM/342/93):
+ *    32-byte records, char[28] name + u32 entity id.
  */
 
 import { decodeItemText, decodeMenuRecord, MENU_JOBS, parseDmsgTable } from './database.js';
+import { inspectXistring } from './dat/inspect.js';
+import { parseNpcList } from './dat/zonedat.js';
 
 const u8 = (buf) => (buf ? new Uint8Array(buf instanceof ArrayBuffer ? buf : buf.buffer) : null);
 const textOf = (doc, idx, sub = 0) => {
@@ -283,9 +296,78 @@ async function jobGiftUnlocks(buffers, table, lang) {
   ], rows);
 }
 
+// ── alter ego points ────────────────────────────────────────────────────────
+
+const AE_GROUPS = 8;
+const AE_GROUP_BYTES = 36;
+
+async function alterEgoPoints(buffers, table, lang) {
+  const text = parseDmsgTable(buffers[0], { subs: ['text'] }, lang);
+  const data = u8(buffers[1]);
+  const groups = u8(buffers[2]);
+  if (!text) throw new Error('alter ego text is not a d_msg table');
+  if (!data || !groups || groups.length < AE_GROUPS * AE_GROUP_BYTES) throw new Error('alter ego tables missing');
+  const ddv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const gdv = new DataView(groups.buffer, groups.byteOffset, groups.byteLength);
+  const name = (id) => textOf(text, id * 2);
+  const rows = [];
+  for (let g = 0; g < AE_GROUPS; g++) {
+    const base = g * AE_GROUP_BYTES;
+    const gid = gdv.getUint32(base, true);
+    for (let k = 0; k < 16; k++) {
+      const id = gdv.getUint16(base + 4 + k * 2, true);
+      if (!id) continue;
+      const v = id * 4 + 4 <= data.length ? ddv.getUint32(id * 4, true) : 0;
+      rows.push({
+        idx: rows.length, id, offset: id * 4, length: 4,
+        group: name(gid) || `Group ${gid}`, position: v & 0xffff, points: (v >>> 16) & 0xff, maxUpgrade: v >>> 24,
+        name: name(id), help: textOf(text, id * 2 + 1),
+      });
+    }
+  }
+  return doc(table, [
+    { key: 'id', label: 'ID', w: 56, num: true },
+    { key: 'group', label: 'Group', w: 130 },
+    { key: 'name', label: 'Name', w: 160 },
+    { key: 'position', label: 'Pos', w: 48, num: true },
+    { key: 'points', label: 'Points', w: 60, num: true },
+    { key: 'maxUpgrade', label: 'Max', w: 52, num: true },
+    { key: 'help', label: 'Help', w: 520 },
+  ], rows);
+}
+
+// ── XISTRING pools / NPC lists ──────────────────────────────────────────────
+
+async function xistring(buffers, table) {
+  const info = inspectXistring(buffers[0]);
+  if (!info) throw new Error('not an XISTRING file');
+  const rows = info.entries.map((e) => ({
+    idx: e.index, id: e.index, offset: e.offset, length: e.byteLength, name: e.text,
+  }));
+  return doc(table, [
+    { key: 'id', label: 'ID', w: 64, num: true },
+    { key: 'name', label: 'Text', w: 720 },
+  ], rows);
+}
+
+async function npcList(buffers, table) {
+  const bytes = u8(buffers[0]);
+  if (!bytes || bytes.length % 32) throw new Error('not an NPC list');
+  const rows = parseNpcList(bytes).map((n) => ({
+    idx: n.index, id: n.index, offset: n.index * 32, length: 32,
+    name: n.name, entity: `0x${n.id.toString(16).padStart(8, '0')}`,
+  }));
+  return doc(table, [
+    { key: 'id', label: '#', w: 56, num: true },
+    { key: 'name', label: 'Name', w: 260 },
+    { key: 'entity', label: 'Entity id', w: 110, mono: true },
+  ], rows);
+}
+
 /** `table.parser` → decoder. */
 export const GRID_PARSERS = {
   statusInfo, autoTranslate, zoneWeather, jobPointCategories, jobGiftUnlocks,
+  alterEgoPoints, xistring, npcList,
 };
 
 /** Decode a grid table; `need(key)` resolves to another table's doc. */

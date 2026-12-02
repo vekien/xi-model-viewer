@@ -6,7 +6,7 @@
 // Kept static and derived from the database registry so a table added there
 // (`items7`, 10 September 2026) is labelled here without a second edit.
 
-import { ITEM_TABLES, DMSG_GROUPS } from '../database.js';
+import { ITEM_TABLES, DMSG_GROUPS, UNREGISTERED_DATS } from '../database.js';
 
 /** Database layout → DAT Browser badge. */
 const ITEM_LAYOUT_LABELS = {
@@ -63,6 +63,10 @@ function build() {
     }
   }
   for (const [rel, label] of EXTRA_KNOWN_DATS) _labels.set(knownDatKey(rel), label);
+  // Identified but not shown in the Database (German/French copies, legacy, empty).
+  for (const { badge, paths } of UNREGISTERED_DATS) {
+    for (const rel of paths) if (!_labels.has(knownDatKey(rel))) _labels.set(knownDatKey(rel), badge);
+  }
 }
 
 /** path → badge label for every DAT named above. */
