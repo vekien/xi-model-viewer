@@ -11,7 +11,7 @@ Releases and Windows builds: https://github.com/vekien/xi-model-viewer/releases
 ## [Unreleased]
 
 ### Database
-- **Outlands** quests (`ROM/176/65.DAT` / `51`: Kazham, Norg, Rabao, Voidwatch) and **The Voracious Resurgence** missions (`ROM/364/36.DAT` / `35`). Quest and mission tables get a **Repeat** column: the log marks a repeatable entry with a leading `+`
+- **Outlands** quests (`ROM/176/65.DAT` / `51`: Kazham, Norg, Rabao, Voidwatch) and **The Voracious Resurgence** missions (`ROM/364/36.DAT` / `35`).
 - **Messages** group: Battle Messages, System Messages, Emote Messages, Battle Pop-ups, Skill and Status Names as the battle log writes them (`ROM/27/65–76`), Unity Leader Lines (`ROM/337/67–68`) and the anniversary Event Minigames text (`ROM/333/15–16`). Control codes show as `{actor}`, `{target}`, `{number:1}` and so on; the id column is the message id. The English battle table leaves about half its ids as bare codes (the common hit / cast / defeat lines); only the Japanese table spells every one out
 - **Game Data** group:
   - **Status Descriptions**: the help text for every status effect id (`ROM/119/57.DAT` / `ROM/0/12.DAT`), next to its name

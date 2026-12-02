@@ -4,7 +4,7 @@ import { backend } from '../js/backend.js';
 import { gameCandidates, normRel } from '../js/gamePath.js';
 import {
   decodeItemIcon, dmsgTableFromJson, findDbTable, hexOf, itemBlockAt, itemTableFromJson, menuTableFromJson,
-  isQuestTable, namesTableFromJson, parseDmsgTable, parseItemTable, parseMenuTable, parseNamesTable, subNamesFor, tablePaths,
+  namesTableFromJson, parseDmsgTable, parseItemTable, parseMenuTable, parseNamesTable, subNamesFor, tablePaths,
   ITEM_FLAGS, ITEM_LAYOUTS,
 } from '../js/database.js';
 import { parseGridTable } from '../js/dbExtra.js';
@@ -237,8 +237,6 @@ function columnsFor(doc) {
     const wide = /description|help|text|format/.test(n);
     cols.push({ key: `sub:${i}`, label: n, w: wide ? 520 : 170 });
   }
-  // Quest and mission logs: a "+" before the name marks a repeatable entry.
-  if (isQuestTable(doc.table)) cols.splice(Math.min(3, cols.length), 0, { key: 'repeatable', label: 'Repeat', w: 64 });
   return cols;
 }
 

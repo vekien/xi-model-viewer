@@ -300,9 +300,6 @@ export const DB_TREE = [
   ...DMSG_GROUPS.map((g) => ({ ...g, tables: g.tables.map((t) => ({ ...t, kind: t.kind ?? 'dmsg' })) })),
 ];
 
-/** Quest / mission tables: the d_msg ones whose rows get a `repeatable` column. */
-export const isQuestTable = (table) => table?.subs === QUEST_SUBS;
-
 export function findDbTable(key) {
   for (const g of DB_TREE) {
     const t = g.tables.find((x) => x.key === key);
@@ -1048,8 +1045,6 @@ export function hydrateDmsgRow(row, table, lang = 'en') {
   (row.subs || []).forEach((s, k) => { row.fields[subNames[k] ?? `sub${k}`] = s; });
   const firstText = (row.subs || []).find((s) => typeof s === 'string' && s.trim());
   row.name = typeof row.fields.name === 'string' ? row.fields.name : (firstText ?? '');
-  // Quest and mission logs mark a repeatable entry with a leading "+".
-  if (table?.subs === QUEST_SUBS) row.repeatable = row.name.startsWith('+') ? 'yes' : '';
   return row;
 }
 
