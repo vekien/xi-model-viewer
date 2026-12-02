@@ -17,7 +17,7 @@ Releases and Windows builds: https://github.com/vekien/xi-model-viewer/releases
 - **Celestites** (ROM/387/14 EN, 13 JP, ids 30720–31743) shown in Items; it was hidden as all placeholders. Placeholder slots are dropped by their header flags, since the Japanese ones carry a copy of another item's text
 - Japanese job names read ROM/165/64 instead of the English table
 - **Zone Weather** in World & Calendar: every zone's weather pattern from ROM/188 (66/67 for zones 100–299, 77/78 for 0–99), with today's normal / common / rare weather and how many days of the 2160-day cycle each weather takes in each slot. Today follows LandSandBoat's day count and is not yet checked against retail
-- **Blue Magic Data** in Spells & Abilities: set points, level learned, monster family and Magical / Physical for every blue magic spell, from ROM/118/113.DAT
+- **Blue Magic Data** in Spells & Abilities: set points, level learned, monster family and Magical / Physical for every blue magic spell, from ROM/165/113.DAT
 
 ## [1.14.0] — 2026-11-30
 

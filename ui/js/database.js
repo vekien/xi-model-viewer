@@ -284,10 +284,10 @@ export const MENU_TABLES = [
   },
 ];
 
-/** Blue Magic points, family, level and type (ROM/118/113.DAT, js/dbRecords.js). */
+/** Blue Magic points, family, level and type (ROM/165/113.DAT, js/dbRecords.js). */
 export const BLU_TABLE = {
   key: 'bluData', label: 'Blue Magic Data', kind: 'blu', names: 'spells', labels: 'uiLabels',
-  parts: [{ en: 'ROM/118/113.DAT', jp: 'ROM/118/113.DAT' }],
+  parts: [{ en: 'ROM/165/113.DAT', jp: 'ROM/165/113.DAT' }],
 };
 
 /** Tree shown in the explorer: Items, Spells & Abilities, then the d_msg groups (and the name lists among them). `hidden` tables stay out of it. */

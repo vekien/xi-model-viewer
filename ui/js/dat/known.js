@@ -30,7 +30,7 @@ export const EXTRA_KNOWN_DATS = [
   ['ROM/97/20.DAT', 'Strings'], ['ROM/97/21.DAT', 'Strings'], ['ROM/97/22.DAT', 'Strings'],
   ['ROM/97/23.DAT', 'Strings'], ['ROM/97/36.DAT', 'Strings'], ['ROM/97/39.DAT', 'Strings'],
   ['ROM/97/41.DAT', 'Strings'], ['ROM/97/48.DAT', 'Strings'],
-  ['ROM/327/122.DAT', 'Data'], ['ROM/118/113.DAT', 'Data'], ['ROM/384/118.DAT', 'Data'], ['ROM/384/119.DAT', 'Data'],
+  ['ROM/327/122.DAT', 'Data'], ['ROM/165/113.DAT', 'Data'], ['ROM/384/118.DAT', 'Data'], ['ROM/384/119.DAT', 'Data'],
 ];
 
 export function knownDatKey(path) {

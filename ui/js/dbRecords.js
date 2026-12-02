@@ -10,7 +10,7 @@
  *    slots 1 and 2 0xFF when empty). Read here as normal / common / rare; the
  *    DAT holds no chances. Day index: see weatherDayIndex.
  *
- *  - Blue Magic (ROM/118/113.DAT): 256 × 6-byte records, record i = spell
+ *  - Blue Magic (ROM/165/113.DAT): 256 × 6-byte records, record i = spell
  *    512 + i: [index, points (255 = no spell), index, family (1-based into the
  *    Mixed Labels rows 63–81), level (255 = none), 0 Magical / 1 Physical].
  *
@@ -170,7 +170,7 @@ const FAMILY_LABEL_BASE = 62; // family v (1-based) → Mixed Labels row 62 + v
 const TYPE_LABEL_BASE = 82;   // 0 Magical → row 82, 1 Physical → row 83
 
 /**
- * Build the Blue Magic document from ROM/118/113.DAT.
+ * Build the Blue Magic document from ROM/165/113.DAT.
  * @param {object|null} spellsDoc  Spell Names d_msg (row idx = spell id)
  * @param {object|null} labelsDoc  Mixed Labels d_msg (families, Magical/Physical)
  */
