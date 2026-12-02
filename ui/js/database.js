@@ -253,8 +253,6 @@ export const DMSG_GROUPS = [
       dm('labels', 'Labels', 'ROM/165/77.DAT', 'ROM/165/61.DAT', ['text']),
       // English only: the 16 slots plus the ear1/ear2/ring1/ring2 aliases, as text commands take them.
       dm('slotCommands', 'Equipment Slot Commands', 'ROM/175/31.DAT', 'ROM/175/31.DAT', ['name']),
-      // Odin and the nine Valkyries (Rossweisse … Brunhilde); probably The Voracious Resurgence. No JA file found.
-      dm('valkyries', 'Valkyrie Names', 'ROM/185/78.DAT', 'ROM/185/78.DAT', ['name']),
       // 831 words sorted by length then alphabet (EN/FR/DE mixed): most likely the chocobo name picker.
       dm('chocoboWords', 'Chocobo Name Words', 'ROM/202/48.DAT', 'ROM/202/48.DAT', ['word']),
       // Adjective / noun words in EN, FR and DE: random monster names (Pankration / Monstrosity, not confirmed).
@@ -419,6 +417,8 @@ export const UNREGISTERED_DATS = [
     ],
     note: 'DE/FR copies of the spell/ability, title, status, family, WotG, ACP, AMK/ASA, Abyssea, Adoulin, Trust, job point, maze rune and augment tables (assumed by position)',
   },
+  // ── Zone data ──
+  { badge: 'NPC names', paths: ['ROM/185/78.DAT'], note: 'd_msg, 11 entries: "unknown", the nine Valkyries (Rossweisse … Brunhilde), Odin — NPC names of an instanced zone, not a general name list' },
   // ── Legacy ──
   { badge: 'Legacy', paths: ['ROM/118/113.DAT', 'ROM/118/115.DAT'], note: 'Old (ToAU-era) quest/mission/key-item lists in `menu` format, JA / EN; strings rotated per string ([1,7,2,6,3][|pc(b0) − pc(b1)| mod 5])' },
   { badge: 'Legacy', paths: ['ROM/118/116.DAT'], note: 'Old spell (512 × 0x60) / ability (1024 × 0x30) records with English names inline' },
