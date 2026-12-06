@@ -8,6 +8,15 @@ REM
 REM No setlocal: the PATH / RC exports below have to reach the caller.
 REM Exit 0 = rc is usable, 1 = not found.
 
+REM A stray double quote in PATH (an installer once left the system PATH ending
+REM in `GitHub CLI"`) makes cmd read everything after it as one quoted entry,
+REM so cargo in %USERPROFILE%\.cargo\bin is "not recognized" even though
+REM `where cargo` still finds it. Strip quotes; delayed expansion keeps the
+REM stray quote from breaking the parse of this very line.
+setlocal EnableDelayedExpansion
+set "PATH=!PATH:"=!"
+endlocal & set "PATH=%PATH%"
+
 where rc >nul 2>&1
 if not errorlevel 1 (
     echo Using RC.EXE from PATH.
