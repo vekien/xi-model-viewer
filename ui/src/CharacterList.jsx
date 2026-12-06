@@ -256,24 +256,65 @@ function orderSlotItems(items, slotKey, sections = DEFAULT_SECTIONS) {
   ];
 }
 
-function buildLookHex(race, sel, slots, raceInfo) {
+/** The composed look as the client numbers it: look race, face, and per slot the
+ *  equipment word `(slotIdx << 12) | modelId`. null until the lists are in. */
+function buildLook(race, sel, slots, raceInfo) {
   const faceItem = slots?.face?.find((it) => it.id === sel.face);
   // The face can override the look race (Tarutaru); otherwise the race's own byte.
   const raceNum = faceItem?.lookRace ?? raceInfo?.lookRace ?? RACE_LOOK_NUM[race];
   if (!raceNum || !slots) return null;
   const useAlt = raceNum !== (raceInfo?.lookRace ?? RACE_LOOK_NUM[race]);
+  const words = {};
+  for (const key of LOOK_SLOT_ORDER) {
+    const item = slots[key]?.find((it) => it.id === sel[key]);
+    words[key] = ((LOOK_SLOT_IDX[key] << 12) | (modelIdOf(item, useAlt) & 0x0FFF)) >>> 0;
+  }
+  return { race: raceNum, face: modelIdOf(faceItem, useAlt) & 0xFF, words };
+}
+
+function buildLookHex(look) {
+  if (!look) return null;
   const buf = new Uint8Array(20);
   const dv  = new DataView(buf.buffer);
   dv.setUint16(0x00, 1, true);   // size = 1 (equipped)
-  buf[0x02] = modelIdOf(faceItem, useAlt) & 0xFF;
-  buf[0x03] = raceNum;
-  for (const key of LOOK_SLOT_ORDER) {
-    const item    = slots[key]?.find((it) => it.id === sel[key]);
-    const modelId = modelIdOf(item, useAlt);
-    dv.setUint16(LOOK_SLOT_OFFSET[key], ((LOOK_SLOT_IDX[key] << 12) | (modelId & 0x0FFF)) >>> 0, true);
-  }
+  buf[0x02] = look.face;
+  buf[0x03] = look.race;
+  for (const key of LOOK_SLOT_ORDER) dv.setUint16(LOOK_SLOT_OFFSET[key], look.words[key], true);
   return Array.from(buf).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+// DressUp (Windower addon) keeps profiles in its data/settings.xml as exactly these
+// numbers — race, face, and the same per-slot words — under <profiles><name>, and
+// `//du load <name>` applies one. Its item tables never identified ranged models, so
+// a profile is the only way to set one there.
+const DRESSUP_SLOT_KEY = {
+  head: 'head', body: 'body', hands: 'hands', legs: 'legs', feet: 'feet', main: 'main', sub: 'sub', range: 'ranged',
+};
+
+/** `//du load` lower-cases its words and joins them with no space, and the name is an
+ *  XML tag in settings.xml, so a reachable profile name is [a-z0-9_] only. */
+const dressUpSlug = (text) => String(text ?? '').toLowerCase().replace(/[^a-z0-9_]/g, '');
+const dressUpProfileName = (text) => {
+  const s = dressUpSlug(text) || 'viewer';
+  return /^[0-9]/.test(s) ? `set${s}` : s;
+};
+
+/** One profile element, indented and key-sorted the way DressUp writes its own, to
+ *  paste inside the existing <profiles> — never a second <profiles>, which the
+ *  settings parser would let replace the first and every profile in it. */
+function buildDressUpProfile(look, name) {
+  if (!look) return null;
+  const vals = { race: look.race, face: look.face };
+  for (const key of LOOK_SLOT_ORDER) vals[DRESSUP_SLOT_KEY[key]] = look.words[key];
+  const pad = ' '.repeat(12);
+  return [
+    `${pad}<${name}>`,
+    ...Object.keys(vals).sort().map((k) => `${pad}    <${k}>${vals[k]}</${k}>`),
+    `${pad}</${name}>`,
+  ].join('\n');
+}
+
+const DRESSUP_NAME_KEY = 'pcDressUpName';
 
 // ---------------------------------------------------------------------------
 
@@ -897,15 +938,41 @@ export function CharacterList({ pc }) {
   const pick = (key) => (id) => setSel((s) => ({ ...s, [key]: id }));
 
   const [copied, setCopied] = useState(false);
-  const lookHex = races?.length
-    ? buildLookHex(race, sel, slots, races.find((r) => r.id === race))
+  const look = races?.length
+    ? buildLook(race, sel, slots, races.find((r) => r.id === race))
     : null;
+  const lookHex = buildLookHex(look);
   const copyLook = () => {
     if (!lookHex) return;
     navigator.clipboard.writeText(lookHex).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     });
+  };
+
+  // DressUp profile: the name is what `//du load` takes, so it is shown in that
+  // shape as it is typed. Picking a gear set names the profile after it.
+  const [duName, setDuNameRaw] = useState(() => {
+    try { return dressUpSlug(localStorage.getItem(DRESSUP_NAME_KEY)); } catch { return ''; }
+  });
+  const setDuName = (text) => {
+    const s = dressUpSlug(text);
+    setDuNameRaw(s);
+    try { localStorage.setItem(DRESSUP_NAME_KEY, s); } catch { /* quota */ }
+  };
+  const duProfile = dressUpProfileName(duName);
+  const [duCopied, setDuCopied] = useState(false);
+  const copyDressUp = () => {
+    const xml = buildDressUpProfile(look, duProfile);
+    if (!xml) return;
+    navigator.clipboard.writeText(xml).then(() => {
+      setDuCopied(true);
+      setTimeout(() => setDuCopied(false), 1500);
+    });
+  };
+  const applySet = (entry) => {
+    applyGearSet(entry);
+    if (entry?.name) setDuName(entry.name);
   };
 
   const isoBtn = (key, { disabled = false } = {}) => (
@@ -1000,6 +1067,28 @@ export function CharacterList({ pc }) {
                     </button>
                   </Tooltip>
                 </div>
+                <label className="form-label pc-look-label" htmlFor="pc-dressup-name">DressUp profile</label>
+                <div className="pc-look-field">
+                  <input
+                    id="pc-dressup-name"
+                    className="pc-look-input"
+                    type="text"
+                    spellCheck={false}
+                    autoComplete="off"
+                    placeholder="viewer"
+                    aria-label="DressUp profile name"
+                    value={duName}
+                    onChange={(e) => setDuName(e.target.value)}
+                  />
+                  <Tooltip content={duCopied
+                    ? 'Copied!'
+                    : `Copy as a DressUp profile (race, face and all eight slots). Paste it inside <profiles> in DressUp's data/settings.xml, then //du load ${duProfile}`}
+                  >
+                    <button className="pc-look-copy" aria-label="Copy DressUp profile" onClick={copyDressUp}>
+                      <span className="icon">{duCopied ? 'check' : 'content_copy'}</span>
+                    </button>
+                  </Tooltip>
+                </div>
               </>
             )}
             <GearSetsPanel
@@ -1007,7 +1096,7 @@ export function CharacterList({ pc }) {
               sel={sel}
               slots={slots}
               races={races}
-              onApply={applyGearSet}
+              onApply={applySet}
             />
           </>
         )}
