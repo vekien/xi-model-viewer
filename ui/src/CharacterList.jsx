@@ -1082,7 +1082,7 @@ export function CharacterList({ pc }) {
                   />
                   <Tooltip content={duCopied
                     ? 'Copied!'
-                    : `Copy as a DressUp profile (race, face and all eight slots). Paste it inside <profiles> in DressUp's data/settings.xml, then //du load ${duProfile}`}
+                    : `Copy as a DressUp profile (race, face and all eight slots). Unload DressUp first (//lua u dressup): it reads data/settings.xml only when it loads and rewrites it after every //du command, so an edit made while it runs is lost. Paste this inside <profiles> there, then //lua l dressup and //du load ${duProfile}`}
                   >
                     <button className="pc-look-copy" aria-label="Copy DressUp profile" onClick={copyDressUp}>
                       <span className="icon">{duCopied ? 'check' : 'content_copy'}</span>
