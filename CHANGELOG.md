@@ -8,6 +8,19 @@ Releases and Windows builds: https://github.com/vekien/xi-model-viewer/releases
 
 ---
 
+## [1.15.0] — 2026-12-06
+
+[Full changelog](https://github.com/vekien/xi-model-viewer/compare/v1.14.0...v1.15.0)
+
+### Characters
+- **DressUp Profile**: a row under the Look string copies the composed look (race, face and all eight slots) as a Windower DressUp profile. Unload DressUp first (`//lua u dressup`), paste it inside `<profiles>` in DressUp's `data/settings.xml`, then `//lua l dressup` and `//du load <name>`. The name box keeps to names `//du load` can reach and is remembered; picking a gear set names the profile after it. A profile can set a ranged model, which DressUp's own commands cannot
+
+### Ability Mixer
+- The Generator panel calls sec2 0x82 and sec3 0x5F **Rumble** instead of camera shake: in the client they drive controller vibration by distance, and shake the camera only when 0x5F's last float is set. The three 0x82 words it showed as Not read are named: curve flags, rumble strength and player-bonus flags
+
+### Running from source
+- A stray double quote in the Windows PATH (one installer leaves it ending in `GitHub CLI"`) no longer stops the launch and build scripts finding cargo
+
 ## [1.14.0] — 2026-11-30
 
 [Full changelog](https://github.com/vekien/xi-model-viewer/compare/v1.13.0...v1.14.0)
