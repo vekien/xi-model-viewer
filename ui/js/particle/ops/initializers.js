@@ -768,6 +768,7 @@ export class PathReferenceSetup extends Initializer {
   }
 }
 
+/** 0x82 — the rumble curve (and, PS2-only, its strength) for sec3 0x5F. */
 export class CameraShakeSetup extends Initializer {
   constructor(offset) { super(); this.allocationOffset = offset; }
   read(r) {

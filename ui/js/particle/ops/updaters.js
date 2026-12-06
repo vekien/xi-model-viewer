@@ -440,6 +440,13 @@ export class ChildGeneratorBasicUpdater extends Updater {
 
 // ── screen effects ─────────────────────────────────────────────────────────
 
+/**
+ * 0x5F — controller rumble, named CameraShake after xim. In the PS2 client
+ * (ymgenerater.cpp, YmIdleCodeTag 0x5F) the curve × camera-distance falloff ×
+ * the 0x82 strength always feeds the pad vibration level; only the 4-dword
+ * form with a non-zero last float also calls YmCameraManager::Shake. The
+ * viewer has no pad and nothing reads getCameraShake(), so this draws nothing.
+ */
 export class CameraShakeUpdater extends Updater {
   constructor(offset, opCodeSize) { super(); this.allocationOffset = offset; this.opCodeSize = opCodeSize; }
   read(r) {

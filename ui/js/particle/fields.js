@@ -477,10 +477,13 @@ const SEC2 = {
   0x7e: presence('ParentTheta', 'Draw', 'Takes the parent\'s point-light theta.'),
   0x7f: presence('ParentRange', 'Draw', 'Takes the parent\'s point-light range.'),
   0x82: {
-    name: 'CameraShake', dw: 6, slot: 'curve',
+    name: 'Rumble', dw: 6, slot: 'curve',
+    note: 'Controller vibration, paired with sec3 0x5F (xim calls both CameraShake). Nothing to show in a viewer.',
     fields: [
-      ptr(4), f(8, 'datid', 'curve', 'Curve · camera shake', 'Curves', { ref: 'curve', curveGroup: 'Draw' }),
-      skip(0xc, 'u32'), skip(0x10, 'f32'), skip(0x14, 'u32'),
+      ptr(4), f(8, 'datid', 'curve', 'Curve · rumble', 'Curves', { ref: 'curve', curveGroup: 'Draw' }),
+      f(0xc, 'u32', 'curveFlags', 'Curve flags', 'Curves', { hex: true, note: 'PS2: the low four bits pick a spline. Not read here.' }),
+      f(0x10, 'f32', 'strength', 'Rumble strength', 'Draw', { note: 'PS2: multiplies the curve. Not read here.' }),
+      f(0x14, 'u32', 'bonusFlags', 'Player-bonus flags', 'Draw', { hex: true, note: 'PS2: whether the caster or target being involved lifts the strength to full (YmAttachments::GetPlayerBonus). Not read here.' }),
     ],
   },
   0x88: { name: 'PointLightAttachment', dw: 3, fields: [f(4, 'datid', 'pointLight', 'Point light', 'Draw', { ref: 'pointLight' }), skip(8, 'u32')] },
@@ -604,11 +607,12 @@ const SEC3 = {
     fields: [f(4, 'f32', 'angularFactor', 'Turn per angle and distance', 'Rotation'), f(8, 'f32', 'constant', 'Constant turn', 'Rotation'), skip(0xc, 'u32')],
   },
   0x5f: {
-    name: 'CameraShake', dw: [3, 4], reads: 'curve', what: 'camera shake', group: 'Draw', by: 'Progress',
+    name: 'Rumble', dw: [3, 4], reads: 'curve', what: 'rumble', group: 'Draw', by: 'Progress',
+    note: 'Controller vibration by camera distance. The 4-dword form also shakes the camera when its last float is not 0.',
     fields: [
-      f(4, 'f32', 'near', 'Full shake within', 'Draw', { unit: 'units' }),
-      f(8, 'f32', 'far', 'No shake beyond', 'Draw', { unit: 'units' }),
-      f(0xc, 'f32', 'factor', 'Shake strength', 'Draw', { ifWords: 4 }),
+      f(4, 'f32', 'near', 'Full rumble within', 'Draw', { unit: 'units' }),
+      f(8, 'f32', 'far', 'No rumble beyond', 'Draw', { unit: 'units' }),
+      f(0xc, 'f32', 'factor', 'Camera shake (0 = none)', 'Draw', { ifWords: 4 }),
     ],
   },
   0x60: {
