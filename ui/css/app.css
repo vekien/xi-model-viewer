@@ -5594,6 +5594,15 @@ button.data-zone-tab.on .icon { color: var(--accent); }
 .data-res-keys.data-res-click:hover .data-id,
 .data-res-keys.data-res-click:hover .data-type,
 .data-res-keys.data-res-click:hover .data-detail { color: #f0d890; }
+.data-res-pts .data-kind,
+.data-res-pts .data-id,
+.data-res-pts .data-type,
+.data-res-pts .data-detail { color: #e8a0b8; }
+.data-res-pts .data-kind { opacity: 1; }
+.data-res-pts.data-res-click:hover .data-kind,
+.data-res-pts.data-res-click:hover .data-id,
+.data-res-pts.data-res-click:hover .data-type,
+.data-res-pts.data-res-click:hover .data-detail { color: #f8c4d4; }
 .data-res-wmesh .data-kind,
 .data-res-wmesh .data-id,
 .data-res-wmesh .data-type,

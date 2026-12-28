@@ -211,13 +211,22 @@ export function parseSoundPointer(bytes, dv, section, entry) {
 
 // ── 0x3E PointList ─────────────────────────────────────────────────────────
 
+/**
+ * u32 count, 12 zero bytes, then `count` points of (x, y, z, w) f32 — w is
+ * always 1.0. Checked against all 370 lists in ROM 0–119: 0x20 + count × 0x10
+ * fills each section exactly.
+ */
 export function parsePointList(bytes, dv, section, entry) {
   const r = new ByteReader(bytes, dv);
   r.offsetFrom(section, 0x10);
   const count = r.next32();
+  r.offsetFrom(section, 0x20);
   const points = [];
   const end = section.start + section.size;
-  for (let i = 0; i < count && r.position + 12 <= end; i++) points.push(r.nextVector3f());
+  for (let i = 0; i < count && r.position + 16 <= end; i++) {
+    points.push(r.nextVector3f());
+    r.skip(4);   // w
+  }
   if (!points.length) throw new Error('empty point list');
   return { kind: 'pointList', id: entry?.id, points };
 }

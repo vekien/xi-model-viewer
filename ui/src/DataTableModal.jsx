@@ -75,6 +75,7 @@ export function DataTableModal({
         : table.kind === 'spriteSheet' ? 'grid_view'
           : table.kind === 'particleMesh' ? 'change_history'
             : table.kind === 'keyFrame' ? 'timeline'
+            : table.kind === 'pointList' ? 'scatter_plot'
               : table.kind === 'weightedMesh' ? 'animation'
                 : table.kind === 'skeletonMesh' ? 'deployed_code'
                   : table.kind === 'info' ? 'info'

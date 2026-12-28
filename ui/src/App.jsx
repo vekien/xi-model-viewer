@@ -94,7 +94,7 @@ import { ensureXiToolsOnBoot } from '../js/toolsBoot.js';
 import { WeatherAudio } from '../js/particle/audio.js';
 import { toAudioBuffer, parseAudioHeader, FMT_ATRAC3 } from '../js/audio.js';
 import { parseImageDat, textureForSet } from '../js/images.js';
-import { inspectDat, parseInspectSkeleton, parseInspectRoute, parseInspectUiMenu, parseInspectUiElementGroup, parseInspectDataTable, parseInspectEffectRoutine, parseInspectSpriteSheet, parseInspectParticleMesh, parseInspectParticleGenerator, parseInspectKeyFrame, parseInspectWeightedMesh, parseInspectSkeletonMesh, parseInspectInfo, parseInspectSkeletonAnimation, parseInspectZoneInteractions, parseInspectEnvironment, inspectDmsg, attachDataTableNames } from '../js/dat/inspect.js';
+import { inspectDat, parseInspectSkeleton, parseInspectRoute, parseInspectUiMenu, parseInspectUiElementGroup, parseInspectDataTable, parseInspectEffectRoutine, parseInspectSpriteSheet, parseInspectParticleMesh, parseInspectParticleGenerator, parseInspectKeyFrame, parseInspectPointList, parseInspectWeightedMesh, parseInspectSkeletonMesh, parseInspectInfo, parseInspectSkeletonAnimation, parseInspectZoneInteractions, parseInspectEnvironment, inspectDmsg, attachDataTableNames } from '../js/dat/inspect.js';
 import { parseInspectZoneTags } from '../js/dat/zonetags.js';
 import { SkeletonModal } from './SkeletonModal.jsx';
 import { RouteModal } from './RouteModal.jsx';
@@ -6481,6 +6481,8 @@ export default function App({ launch = null }) {
         table = parseInspectParticleGenerator(dataBufRef.current, res.offset);
       } else if (res?.isKeyFrame || res?.type === 0x19 || res?.name === 'ParticleKeyFrameData') {
         table = parseInspectKeyFrame(dataBufRef.current, res.offset);
+      } else if (res?.isPointList || res?.type === 0x3E || res?.name === 'PointList') {
+        table = parseInspectPointList(dataBufRef.current, res.offset);
       } else if (res?.isWeightedMesh || res?.type === 0x25 || res?.name === 'WeightedMesh') {
         table = parseInspectWeightedMesh(dataBufRef.current, res.offset);
       } else if (res?.isSkeletonMesh || res?.type === 0x2a || res?.name === 'SkeletonMesh') {

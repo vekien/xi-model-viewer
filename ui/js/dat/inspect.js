@@ -1354,6 +1354,80 @@ function peekKeyFrames(bytes, dv, s) {
 }
 
 /**
+ * 0x3E PointList — u32 count, 12 zero bytes, then (x, y, z, w = 1) f32 points.
+ * PointListPosition (sec1 0x54 / sec3 0x34) walks a particle along them by
+ * index, so point i sits at progress i / (count − 1) however far apart they are.
+ */
+export function parseInspectPointList(buffer, offset) {
+  const bytes = buffer instanceof Uint8Array
+    ? buffer
+    : new Uint8Array(buffer instanceof ArrayBuffer ? buffer : buffer.buffer);
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const start = offset | 0;
+  if (start + 0x20 > bytes.length) return null;
+
+  let id = strAt(bytes, start, 4).replace(/\0/g, '').trim();
+  if (!id || !printable(id)) id = 'pts';
+
+  const meta = dv.getUint32(start + 4, true);
+  const size = ((meta >>> 7) & 0x7ffff) * 0x10;
+  const end = Math.min(start + (size > 0 ? size : 0x20), bytes.length);
+  const count = dv.getUint32(start + 0x10, true);
+
+  const fmt = (v) => (Number.isFinite(v) ? v.toFixed(3) : '—');
+  const rows = [];
+  let total = 0;
+  let prev = null;
+  for (let i = 0, p = start + 0x20; i < count && p + 16 <= end && rows.length < 4096; i++, p += 16) {
+    const x = dv.getFloat32(p, true);
+    const y = dv.getFloat32(p + 4, true);
+    const z = dv.getFloat32(p + 8, true);
+    const w = dv.getFloat32(p + 12, true);
+    const step = prev ? Math.hypot(x - prev[0], y - prev[1], z - prev[2]) : 0;
+    total += step;
+    prev = [x, y, z];
+    rows.push({
+      i: rows.length, _offset: p,
+      x: fmt(x), y: fmt(y), z: fmt(z),
+      w: w === 1 ? '' : fmt(w),
+      step: rows.length ? step.toFixed(2) : '',
+      dist: total.toFixed(2),
+    });
+  }
+  if (!rows.length) return null;
+  const last = Math.max(rows.length - 1, 1);
+  for (const row of rows) row.at = (row.i / last).toFixed(3);
+
+  const showW = rows.some((r) => r.w !== '');
+  return {
+    kind: 'pointList',
+    id,
+    title: 'PointList',
+    subtitle: `${rows.length} point${rows.length === 1 ? '' : 's'} · length ${total.toFixed(1)}${rows.length !== count ? ` · header says ${count}` : ''}`,
+    note: 'A path a particle follows (PointListPosition). It moves between points by index, not by distance: Progress is when it reaches each one over its life.',
+    offset: start,
+    columns: [
+      { key: 'i', label: '#' },
+      { key: 'x', label: 'X' },
+      { key: 'y', label: 'Y' },
+      { key: 'z', label: 'Z' },
+      ...(showW ? [{ key: 'w', label: 'W' }] : []),
+      { key: 'at', label: 'Progress' },
+      { key: 'step', label: 'Step' },
+      { key: 'dist', label: 'Distance' },
+    ],
+    rows,
+  };
+}
+
+function peekPointList(bytes, dv, s) {
+  const count = s.start + 0x14 <= bytes.length ? dv.getUint32(s.start + 0x10, true) : 0;
+  const fits = Math.max(0, Math.floor((s.size - 0x20) / 16));
+  const n = Math.min(count, fits);
+  return { text: n ? `${n} point${n === 1 ? '' : 's'}` : null, isPointList: true };
+}
+
+/**
  * 0x25 WeightedMesh — morphable particle geometry: N position/normal chunks
  * blended by particle weights (sec3 0x1E–0x22). Useful summary + texture.
  */
@@ -2066,6 +2140,7 @@ const PEEKS = {
   0x31: peekUiElementGroup,
   0x36: peekZoneInteractions,
   0x3D: peekSoundPointer,
+  0x3E: peekPointList,
   0x45: peekInfo,
   0x49: peekDataTable,
   0x53: peekDataTable,
@@ -2963,6 +3038,7 @@ export function inspectDat(buffer, path = '') {
       let isSpriteSheet = type === 0x21;
       let isParticleMesh = type === 0x1F;
       let isKeyFrame = type === 0x19;
+      let isPointList = type === 0x3E;
       let isWeightedMesh = type === 0x25;
       let isSkeletonMesh = type === 0x2a;
       let isInfo = type === 0x45;
@@ -2992,6 +3068,7 @@ export function inspectDat(buffer, path = '') {
           if (r?.isSpriteSheet) isSpriteSheet = true;
           if (r?.isParticleMesh) isParticleMesh = true;
           if (r?.isKeyFrame) isKeyFrame = true;
+          if (r?.isPointList) isPointList = true;
           if (r?.isWeightedMesh) isWeightedMesh = true;
           if (r?.isSkeletonMesh) isSkeletonMesh = true;
           if (r?.isInfo) isInfo = true;
@@ -3016,7 +3093,7 @@ export function inspectDat(buffer, path = '') {
         isSkeleton, skeletonKind: isSkeleton ? 'entity' : null,
         isSound, soundId, isZoneDef, isParticleGenerator, isRoute, isUiMenu,
         isUiElementGroup, isDataTable, isEffectRoutine, isSpriteSheet, isParticleMesh,
-        isKeyFrame, isWeightedMesh, isSkeletonMesh, isInfo, isSkeletonAnimation,
+        isKeyFrame, isPointList, isWeightedMesh, isSkeletonMesh, isInfo, isSkeletonAnimation,
         isZoneInteractions, isEnvironment, isZoneMesh, isZoneTags,
       });
       const aggKey = isZoneTags ? 'zoneTags' : type;

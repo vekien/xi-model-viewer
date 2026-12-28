@@ -1673,6 +1673,9 @@ function ResRow({ res, depth, onOpenTexture, onOpenSkeleton, onOpenZoneDef, onOp
   const isKeyFrame = !!(res.isKeyFrame
     || res.type === 0x19 || res.type === 25
     || res.name === 'ParticleKeyFrameData');
+  const isPointList = !!(res.isPointList
+    || res.type === 0x3E || res.type === 62
+    || res.name === 'PointList');
   const isWeightedMesh = !!(res.isWeightedMesh
     || res.type === 0x25 || res.type === 37
     || res.name === 'WeightedMesh');
@@ -1709,7 +1712,7 @@ function ResRow({ res, depth, onOpenTexture, onOpenSkeleton, onOpenZoneDef, onOp
   const uiMenuClick = isUiMenu;
   const uiEgClick = isUiElementGroup;
   const dataTableClick = isDataTable || isEffectRoutine || isSpriteSheet || isParticleMesh
-    || isKeyFrame || isWeightedMesh || isSkeletonMesh || isInfo || isSkeletonAnimation
+    || isKeyFrame || isPointList || isWeightedMesh || isSkeletonMesh || isInfo || isSkeletonAnimation
     || isZoneInteractions || isEnvironment || isZoneTags;
   const particleClick = isParticle;
   const zmeshClick = isZoneMesh;
@@ -1761,6 +1764,8 @@ function ResRow({ res, depth, onOpenTexture, onOpenSkeleton, onOpenZoneDef, onOp
               ? `Click to view particle mesh · ${at}`
               : isKeyFrame
                 ? `Click to view keyframe curve · ${at}`
+                : isPointList
+                  ? `Click to view points · ${at}`
                 : isWeightedMesh
                   ? `Click to view weighted mesh · ${at}`
                   : isSkeletonMesh
@@ -1792,7 +1797,7 @@ function ResRow({ res, depth, onOpenTexture, onOpenSkeleton, onOpenZoneDef, onOp
   return (
     <Tooltip content={tip}>
       <div
-        className={`data-row data-res-row${isTex ? ' data-res-tex' : ''}${isSkel ? ' data-res-skel' : ''}${isZoneDef ? ' data-res-zdef' : ''}${isRoute ? ' data-res-route' : ''}${isUiMenu ? ' data-res-uimenu' : ''}${isUiElementGroup ? ' data-res-uieg' : ''}${isDataTable ? ' data-res-table' : ''}${isEffectRoutine ? ' data-res-routine' : ''}${isSpriteSheet ? ' data-res-sprites' : ''}${isParticleMesh ? ' data-res-pmesh' : ''}${isKeyFrame ? ' data-res-keys' : ''}${isWeightedMesh ? ' data-res-wmesh' : ''}${isSkeletonMesh ? ' data-res-smesh' : ''}${isInfo ? ' data-res-info' : ''}${isSkeletonAnimation ? ' data-res-anim' : ''}${isZoneInteractions ? ' data-res-zint' : ''}${isEnvironment ? ' data-res-env' : ''}${isZoneTags ? ' data-res-ztags' : ''}${isZoneMesh ? ' data-res-zmesh' : ''}${isParticle ? ' data-res-fx' : ''}${isSound ? ' data-res-sfx' : ''}${soundPlaying ? ' data-res-sfx-play' : ''}${clickable ? ' data-res-click' : ''}`}
+        className={`data-row data-res-row${isTex ? ' data-res-tex' : ''}${isSkel ? ' data-res-skel' : ''}${isZoneDef ? ' data-res-zdef' : ''}${isRoute ? ' data-res-route' : ''}${isUiMenu ? ' data-res-uimenu' : ''}${isUiElementGroup ? ' data-res-uieg' : ''}${isDataTable ? ' data-res-table' : ''}${isEffectRoutine ? ' data-res-routine' : ''}${isSpriteSheet ? ' data-res-sprites' : ''}${isParticleMesh ? ' data-res-pmesh' : ''}${isKeyFrame ? ' data-res-keys' : ''}${isPointList ? ' data-res-pts' : ''}${isWeightedMesh ? ' data-res-wmesh' : ''}${isSkeletonMesh ? ' data-res-smesh' : ''}${isInfo ? ' data-res-info' : ''}${isSkeletonAnimation ? ' data-res-anim' : ''}${isZoneInteractions ? ' data-res-zint' : ''}${isEnvironment ? ' data-res-env' : ''}${isZoneTags ? ' data-res-ztags' : ''}${isZoneMesh ? ' data-res-zmesh' : ''}${isParticle ? ' data-res-fx' : ''}${isSound ? ' data-res-sfx' : ''}${soundPlaying ? ' data-res-sfx-play' : ''}${clickable ? ' data-res-click' : ''}`}
         style={{ paddingLeft: 8 + depth * 14 }}
         onClick={clickable ? onActivate : undefined}
         role={clickable ? 'button' : undefined}
