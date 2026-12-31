@@ -35,6 +35,38 @@ export const EXPORT_COMMANDS = {
   sfx: ['audio', 'sfx', 'export'],
 };
 
+/** A Mesh export's "whole character" choice, in place of one DAT's path. */
+export const WHOLE_SET = '*';
+
+const SLOT_ORDER = ['face', 'head', 'body', 'hands', 'legs', 'feet', 'main', 'sub', 'range'];
+const slotRank = (s) => {
+  const i = SLOT_ORDER.indexOf(String(s.id).split(':')[0]);
+  return i < 0 ? SLOT_ORDER.length : i;
+};
+
+/**
+ * What a Mesh export can pick from, and what it opens on. `sources` is every DAT the model
+ * on screen loaded, `mesh` marking the ones that hold geometry: only those are offered,
+ * face first, then armor, then weapons. The race skeleton, motion packs and weapon-skill
+ * DATs have none. A composed character (`composed`) opens on the whole set.
+ */
+export function meshExportSources(sources, picked, composed, loaded) {
+  const withMesh = sources.filter((s) => s.mesh);
+  const list = (withMesh.length ? withMesh : [...sources]).sort((a, b) => slotRank(a) - slotRank(b));
+  const find = (path) => list.find((s) => s.path.toLowerCase() === String(path || '').toLowerCase());
+  const path = find(picked)?.path
+    ?? (composed ? WHOLE_SET : (find(loaded) ?? list[0])?.path ?? loaded);
+  return { list, path };
+}
+
+/** `xi mesh export` flags `xi gear pose` has no use for: it always merges every part. */
+const MESH_ONLY_FLAGS = new Set(['--all-parts', '--lod', '--list-parts', '--no-base']);
+
+/** A Mesh export's args as `xi gear pose` takes them; no --anim means the bind pose. */
+export function wholeSetTokens(tokens) {
+  return tokens.filter((t) => !MESH_ONLY_FLAGS.has(tokenFlag(t)));
+}
+
 const OUTPUT_DIR = {
   flag: '--output', kind: 'value', group: 'Output', managed: true,
   label: 'Output directory', hint: 'Set by the Export folder field below.',

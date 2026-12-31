@@ -10684,6 +10684,8 @@ export default function App({ launch = null }) {
           hdPath: s?.hdPath || '',
         };
       }
+      const meshKeys = new Set((modelRef.current.meshGroups ?? [])
+        .filter((g) => g.sourcePath).map((g) => pathKey(g.sourcePath, s)));
       return {
         type: 'model',
         typeLabel: 'Mesh',
@@ -10695,8 +10697,11 @@ export default function App({ launch = null }) {
         sourcePath: src,
         // Characters and NPCs load several DATs at once (race skeleton, one per
         // gear slot, borrowed anim packs). Same list the Data Struct switches
-        // on, so the dialog can export any one of them.
-        sources: (dataSourcesRef.current || []).map((d) => ({ id: d.id, label: d.label, path: d.path })),
+        // on, so the dialog can export any one of them. `mesh`: holds geometry, so a
+        // Mesh export can offer it.
+        sources: (dataSourcesRef.current || []).map((d) => ({
+          id: d.id, label: d.label, path: d.path, mesh: meshKeys.has(pathKey(d.path, s)),
+        })),
         // Present only for a composed character — drives the Full Pose tab.
         pose: poseRef.current,
         // `frames` counts the DAT's stored keyframes, which is what `xi mesh export

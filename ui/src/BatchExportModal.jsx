@@ -608,12 +608,14 @@ export function BatchExportModal({ open, settings, onClose, onStatus, onRunning 
         } else {
           const xiArgs = buildXiArgs(catalog, job.path, jobOutDir(folder, job.path, catalog, args), format, args);
           // eslint-disable-next-line no-await-in-loop
-          await backend.xiRunStream(xiArgs, xiPath, env, (line) => {
+          const code = await backend.xiRunStream(xiArgs, xiPath, env, (line) => {
             if (/^# exit /.test(line)) return;
             tail.push(line);
             if (tail.length > TAIL_CAP) tail.shift();
             setRun((r) => (r ? { ...r, tail: [...tail] } : r));
           });
+          // A failed xi comes back as its exit code, not as a throw.
+          if (code) throw new Error(`xi exited with code ${code}`);
           note = tail.filter(Boolean).slice(-1)[0] ?? '';
         }
         ok += 1;

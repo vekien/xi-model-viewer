@@ -7,8 +7,8 @@ import { Combo } from './Combo.jsx';
 import { Tooltip } from './Tooltip.jsx';
 import { parseAudioHeader, toWav, FMT_ATRAC3 } from '../js/audio.js';
 import {
-  EXPORT_COMMANDS, addToken, animLayout, quickArgs, quickToken, removeFlag, tokenFlag,
-  tokenValue, tokensToArgv,
+  EXPORT_COMMANDS, WHOLE_SET, addToken, animLayout, meshExportSources, quickArgs, quickToken, removeFlag,
+  tokenFlag, tokenValue, tokensToArgv, wholeSetTokens,
 } from './exportArgs.js';
 
 /** Windows-illegal characters out of a name we're about to make a filename of. */
@@ -107,6 +107,7 @@ export function saveArgs(key, args) {
 
 export function shellQuote(s) {
   const t = String(s ?? '');
+  if (!t) return '""';
   if (!/[ \t"&|<>^%!()]/.test(t)) return t;
   return `"${t.replace(/"/g, '\\"')}"`;
 }
@@ -167,6 +168,18 @@ export function buildPoseArgs(pose, folder, format, userArgs, poseFile = null) {
   if (poseFile && !has('--pose-file')) args.push('--pose-file', poseFile);
   if (format === 'fbx' && !has('--fbx')) args.push('--fbx');
   return [...args, ...argv];
+}
+
+/**
+ * A Mesh export of a whole composed character: face, armor and weapons on the race
+ * skeleton, in the neutral bind pose unless --anim names one. A ranged weapon is drawn
+ * when it is the only one equipped, else only when the viewport draws it.
+ */
+export function buildWholeMeshArgs(pose, folder, format, userArgs) {
+  const tokens = wholeSetTokens(userArgs);
+  const onlyRanged = !pose.main?.length && !pose.sub?.length && !!pose.ranged?.length;
+  const args = buildPoseArgs({ ...pose, drawRanged: pose.drawRanged || onlyRanged }, folder, format, tokens);
+  return tokenValue(tokens, '--anim') == null ? [...args, '--anim', ''] : args;
 }
 
 const stemOf = (path) => (String(path || '').split(/[\\/]/).pop() || 'export').replace(/\.dat$/i, '');
@@ -255,6 +268,7 @@ export function ExportModal({ open, spec, onClose, onStatus, onCliLog, onDone })
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState('mesh');
   const [sourcePath, setSourcePath] = useState('');
+  const [meshPick, setMeshPick] = useState('');   // Mesh tab's own choice; '' = its default
   const [format, setFormat] = useState(DEFAULT_FORMAT);
   const [args, setArgs] = useState([]);
   const [pos, setPos] = useState(null);
@@ -309,6 +323,7 @@ export function ExportModal({ open, spec, onClose, onStatus, onCliLog, onDone })
     if (!justOpened) return;
 
     setSourcePath(spec.sourcePath || '');
+    setMeshPick('');
     setMode('mesh');
     if (spec.type === 'model' || spec.type === 'zone') hydrate(spec.type === 'zone' ? 'zone' : 'mesh');
     else setFolder(localStorage.getItem(folderKey(spec.type)) || '');
@@ -325,10 +340,15 @@ export function ExportModal({ open, spec, onClose, onStatus, onCliLog, onDone })
 
   // Character / NPC composites load several DATs; each is separately exportable.
   // Not in Full Pose, which is the whole set at once by definition.
-  const sources = (!isPose && spec.type === 'model' && spec.sources?.length > 1) ? spec.sources : null;
-  const activePath = sources
-    ? (sources.find((s) => s.path.toLowerCase() === sourcePath.toLowerCase())?.path ?? sources[0].path)
-    : (spec.sourcePath || '');
+  const multi = !isPose && spec.type === 'model' && spec.sources?.length > 1;
+  const meshSet = multi && kindId === 'mesh'
+    ? meshExportSources(spec.sources, meshPick, !!pose, spec.sourcePath) : null;
+  const sources = meshSet?.list ?? (multi ? spec.sources : null);
+  const wholeSet = meshSet?.path === WHOLE_SET;
+  const activePath = meshSet ? (wholeSet ? '' : meshSet.path)
+    : sources
+      ? (sources.find((s) => s.path.toLowerCase() === sourcePath.toLowerCase())?.path ?? sources[0].path)
+      : (spec.sourcePath || '');
   const datStem = stemOf(activePath);
 
   const switchMode = (id) => { setMode(id); hydrate(id); };
@@ -375,19 +395,21 @@ export function ExportModal({ open, spec, onClose, onStatus, onCliLog, onDone })
 
   const outExt = isXi ? kind.ext(format === 'fbx') : 'wav';
   const poseStem = pose ? sanitizeFileName(pose.stem || spec.name || datStem) : datStem;
+  const wholeStem = `${poseStem}_mesh`;   // beside a Full Pose of the same character, not over it
+  const command = EXPORT_COMMANDS[wholeSet ? 'pose' : catalog];
   // What lands where, for the summary line: a split export is many files in a folder
   // of the DAT's own; a categorised one sits under folders xi names at run time.
   const animOpts = kindId === 'anim' ? animLayout(args) : { split: false, categories: false };
   const animClip = `${datStem}_${animId || DEFAULT_ANIM}`;
   const outStem = !isXi
     ? sanitizeFileName(spec.outStem)
-    : (isPose ? poseStem
+    : (isPose ? poseStem : wholeSet ? wholeStem
       : kindId !== 'anim' ? datStem
         : animOpts.categories
           ? `race\\category\\action\\${animOpts.split ? '*' : `${animClip}\\${animClip}`}`
           : animOpts.split ? `${datStem}\\*` : animClip);
   const headTitle = isXi
-    ? `Export ${kind.label}: ${spec.name || datStem}`
+    ? `Export ${kind.label}: ${spec.name || outStem}`
     : `Export ${spec.typeLabel}: ${spec.title}`;
   // Written next to the model at export time. It stays behind as a record of the exact pose.
   const poseFileName = isPose ? `${poseStem}.pose.json` : null;
@@ -405,7 +427,7 @@ export function ExportModal({ open, spec, onClose, onStatus, onCliLog, onDone })
     // Snapshot before onClose unmounts this modal (xi path closes early).
     const snap = {
       xiPath: spec.xiPath,
-      datStem,
+      datStem: wholeSet ? wholeStem : datStem,
       outExt,
       outStem,
       outDir,
@@ -436,9 +458,10 @@ export function ExportModal({ open, spec, onClose, onStatus, onCliLog, onDone })
         }
         const xiArgs = isPose
           ? buildPoseArgs({ ...pose, stem: poseStem }, folder, format, args, poseFile)
+          : wholeSet ? buildWholeMeshArgs({ ...pose, stem: wholeStem }, folder, format, args)
           : buildXiArgs(catalog, activePath, xiOutDir(folder), format, args);
         const cmd = `xi ${xiArgs.map(shellQuote).join(' ')}`;
-        const title = `xi ${EXPORT_COMMANDS[catalog].join(' ')} · ${snap.datStem}`;
+        const title = `xi ${command.join(' ')} · ${snap.datStem}`;
         const head = [];
         if (env?.FFXI_DIR) head.push(`# FFXI_DIR=${env.FFXI_DIR}`);
         head.push(`$ ${cmd}`);
@@ -455,11 +478,13 @@ export function ExportModal({ open, spec, onClose, onStatus, onCliLog, onDone })
         };
 
         try {
-          await backend.xiRunStream(xiArgs, snap.xiPath, env, (line) => {
+          const code = await backend.xiRunStream(xiArgs, snap.xiPath, env, (line) => {
             // Drop the Rust-side exit marker from the live dump; we add our own.
             if (/^# exit /.test(line)) return;
             push(line);
           });
+          // A failed xi comes back as its exit code, not as a throw.
+          if (code) throw new Error(`xi exited with code ${code}`);
           push('# done');
           onCliLog?.({ title: `${title} · ok`, text: lines.join('\n') });
           onStatus?.(`Exported ${snap.outStem}.${snap.outExt} → ${snap.outDir}`);
@@ -468,8 +493,10 @@ export function ExportModal({ open, spec, onClose, onStatus, onCliLog, onDone })
           const msg = e?.message || String(e);
           push(msg);
           onCliLog?.({ title: `${title} · failed`, text: lines.join('\n') });
-          onStatus?.(`Export failed: ${msg}`);
-          done({ ok: false, error: msg });
+          // xi's own complaint says more than "exited with code 1".
+          const said = lines.filter((l) => /^Error: /.test(l)).pop() ?? msg;
+          onStatus?.(`Export failed: ${said.replace(/^Error: /, '')}`);
+          done({ ok: false, error: said });
         }
         return;
       }
@@ -543,12 +570,17 @@ export function ExportModal({ open, spec, onClose, onStatus, onCliLog, onDone })
             <div className="form-row">
               <label className="form-label">Part</label>
               <Combo
-                value={activePath}
-                items={sources.map((s) => ({ id: s.path, label: s.label }))}
-                onChange={setSourcePath}
+                value={wholeSet ? WHOLE_SET : activePath}
+                items={[
+                  ...(meshSet && pose ? [{ id: WHOLE_SET, label: 'Whole character (face, armor, weapons)' }] : []),
+                  ...sources.map((s) => ({ id: s.path, label: s.label })),
+                ]}
+                onChange={meshSet ? setMeshPick : setSourcePath}
                 className="export-select"
               />
-              <div className="form-hint mono export-srcpath">{activePath}</div>
+              {wholeSet
+                ? <div className="form-hint">Everything worn, as one model on the race skeleton. Pick a piece to export it alone.</div>
+                : <div className="form-hint mono export-srcpath">{activePath}</div>}
             </div>
           )}
 
@@ -682,7 +714,7 @@ export function ExportModal({ open, spec, onClose, onStatus, onCliLog, onDone })
             <div className="export-col">
               <div className="form-row">
                 <label className="form-label">
-                  Arguments <span className="form-label-dim">· xi {EXPORT_COMMANDS[catalog].join(' ')}</span>
+                  Arguments <span className="form-label-dim">· xi {command.join(' ')}</span>
                 </label>
                 <ArgsInput type={catalog} tokens={args} onChange={setArgList}
                   dynamicValues={{ '--anim': (spec.animations ?? []).map((a) => ({ value: a.id })) }} />
