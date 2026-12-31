@@ -49,6 +49,13 @@ those has passed, so a release is complete or it does not exist. Tick **dry
 run** to do all of that and stop short of the release itself, which is how you
 rehearse a version bump or a change to the workflow.
 
+The Windows exe is signed with the Vekien Ltd certificate, kept in Azure Key
+Vault, right after it is built, and its signature is checked before it goes any
+further. That needs five repository secrets: `AZURE_KEY_VAULT_URL`,
+`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_CLIENT_SECRET` and
+`AZURE_CERT_NAME`. Without them the run stops before it builds, dry run
+included.
+
 The Linux half is `xi-model-viewer-linux.yml`, and the release workflow is the
 only thing that starts it: reaching every distro costs four containers and the
 better part of ten minutes, which is worth paying for a version being cut and

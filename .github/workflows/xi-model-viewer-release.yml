@@ -36,6 +36,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Early, so a run that could not sign stops here rather than after the
+      # build. A dry run needs them too: it is how a signing change is rehearsed.
+      - name: Check the signing secrets are there
+        shell: pwsh
+        env:
+          AZURE_KEY_VAULT_URL: ${{ secrets.AZURE_KEY_VAULT_URL }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_CERT_NAME: ${{ secrets.AZURE_CERT_NAME }}
+        run: |
+          $names = 'AZURE_KEY_VAULT_URL', 'AZURE_CLIENT_ID', 'AZURE_TENANT_ID', 'AZURE_CLIENT_SECRET', 'AZURE_CERT_NAME'
+          $missing = @($names | Where-Object { -not [Environment]::GetEnvironmentVariable($_) })
+          if ($missing) {
+            Write-Host "::error::Signing secrets missing from this repository: $($missing -join ', '). An unsigned exe is never released."
+            exit 1
+          }
+
       - name: Resolve version and tag
         id: release
         shell: bash
@@ -172,6 +190,37 @@ jobs:
       - name: Build release executable
         working-directory: src-tauri
         run: npx --yes @tauri-apps/cli@^2 build --no-bundle
+
+      # Signed with the Vekien Ltd certificate, whose key stays in Azure Key Vault.
+      # Straight after the build and before anything measures, uploads or hashes
+      # the exe: signing changes the file, and SHA256SUMS has to describe the one
+      # people download. The timestamp is what keeps the signature good after the
+      # certificate expires, so an exe without one fails here as well.
+      - name: Sign the exe
+        shell: pwsh
+        env:
+          EXE: src-tauri/target/release/xi-model-viewer.exe
+          KVU: ${{ secrets.AZURE_KEY_VAULT_URL }}
+          KVI: ${{ secrets.AZURE_CLIENT_ID }}
+          KVT: ${{ secrets.AZURE_TENANT_ID }}
+          KVS: ${{ secrets.AZURE_CLIENT_SECRET }}
+          KVC: ${{ secrets.AZURE_CERT_NAME }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Test-Path $env:EXE)) { throw "Build did not produce $env:EXE" }
+
+          $tools = Join-Path $env:RUNNER_TEMP tools
+          dotnet tool install AzureSignTool --version 7.0.1 --tool-path $tools
+          if ($LASTEXITCODE) { throw 'Could not install AzureSignTool' }
+
+          & (Join-Path $tools azuresigntool.exe) sign -kvu $env:KVU -kvi $env:KVI -kvt $env:KVT -kvs $env:KVS -kvc $env:KVC `
+            -tr http://timestamp.digicert.com -td sha256 -fd sha256 $env:EXE
+          if ($LASTEXITCODE) { throw 'Signing failed' }
+
+          $sig = Get-AuthenticodeSignature -LiteralPath $env:EXE
+          if ($sig.Status -ne 'Valid') { throw "No valid signature on ${env:EXE}: $($sig.Status), $($sig.StatusMessage)" }
+          if (-not $sig.TimeStamperCertificate) { throw "The signature on $env:EXE has no timestamp" }
+          Write-Host "Signed by $($sig.SignerCertificate.Subject)"
 
       # The exe ships on its own. vgmstream is compiled into it (include_bytes! in
       # src-tauri/src/main.rs) and unpacks itself to %LOCALAPPDATA%\XiModelViewer
