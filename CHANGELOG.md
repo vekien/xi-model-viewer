@@ -8,6 +8,15 @@ Releases and Windows builds: https://github.com/vekien/xi-model-viewer/releases
 
 ---
 
+## [1.17.1] — 2026-12-31
+
+[Full changelog](https://github.com/vekien/xi-model-viewer/compare/v1.17.0...v1.17.1)
+
+### Export
+- Mesh and Full Pose list **--race**, already filled in with the race on screen. On a single weapon or armor piece it needs xi-tools 1.22.0: Settings › XI Tools › Install / Update
+- With "Whole character" picked, the argument box only shows what applies to it, and the summary names the character instead of the last file loaded
+- Full Pose lists **--weld**
+
 ## [1.17.0] — 2026-12-31
 
 [Full changelog](https://github.com/vekien/xi-model-viewer/compare/v1.16.0...v1.17.0)
