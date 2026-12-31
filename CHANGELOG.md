@@ -8,6 +8,18 @@ Releases and Windows builds: https://github.com/vekien/xi-model-viewer/releases
 
 ---
 
+## [1.16.0] — 2026-12-31
+
+[Full changelog](https://github.com/vekien/xi-model-viewer/compare/v1.15.0...v1.16.0)
+
+### XI Tools
+- **No uv needed on Windows**: Install / Update in Settings › XI Tools downloads a ready-made Python with xi-tools (1.21.0 and later), so Export works on a PC with no uv and no Python. An install already set up with uv keeps using it, and Linux still needs uv
+- The panel says so when setup didn't finish, and why, instead of a green "up to date". The setup wizard does the same
+- The red "xi-tools is not set up" message goes away once xi-tools works; it used to stay until Settings was closed
+
+### Data Struct
+- A **PointList** row says how many points it has and opens them in the table window: X / Y / Z, progress, step and distance. Particles that follow a point list now take the right path; the points were read from the wrong place
+
 ## [1.15.0] — 2026-12-06
 
 [Full changelog](https://github.com/vekien/xi-model-viewer/compare/v1.14.0...v1.15.0)
