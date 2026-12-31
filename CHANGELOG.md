@@ -8,6 +8,16 @@ Releases and Windows builds: https://github.com/vekien/xi-model-viewer/releases
 
 ---
 
+## [1.17.0] — 2026-12-31
+
+[Full changelog](https://github.com/vekien/xi-model-viewer/compare/v1.16.0...v1.17.0)
+
+### Export
+- **Whole character from the Mesh tab**: Part starts on "Whole character (face, armor, weapons)", which saves everything worn as one model on the race's skeleton. Single pieces are still there to pick, face first, then armor, then weapons
+- Mesh no longer stops with "No skeleton mesh section found in DAT" when an action is selected: it used to open on the action's file, which has no mesh. Files with no mesh are left out of the list
+- Weapons and armor export on their own, on their race's skeleton, instead of stopping with "No skeleton section found in DAT". This needs xi-tools 1.22.0: Settings › XI Tools › Install / Update
+- A failed export says it failed, and why. It used to show "ok", in Export and in Batch Export
+
 ## [1.16.0] — 2026-12-31
 
 [Full changelog](https://github.com/vekien/xi-model-viewer/compare/v1.15.0...v1.16.0)
