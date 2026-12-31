@@ -183,11 +183,10 @@ export function SetupWizard({ open, onFinish }) {
     try {
       const st = await backend.toolsInstallOrUpdate();
       setTools(st);
-      // Python/uv on top of the download — without it `xi` runs nothing.
-      if (st.toolsDir) {
-        try { await backend.xiSetup(st.toolsDir, true); } catch { /* Settings can retry */ }
-      }
+      // Python on top of the download — without it `xi` runs nothing.
+      const report = st.toolsDir ? await backend.xiSetup(st.toolsDir, true) : null;
       await refreshTools();
+      if (report && !report.ok) setToolsErr(report.message);
     } catch (e) {
       setToolsErr(String(e?.message || e));
     } finally {
@@ -197,7 +196,8 @@ export function SetupWizard({ open, onFinish }) {
     }
   };
 
-  const toolsReady = !!tools?.installed && !toolsErr;
+  const toolsReady = !!tools?.installed && tools.runnable !== false && !toolsErr;
+  const toolsHalf = !!tools?.installed && !toolsReady;   // files there, xi can't start
   const id = STEPS[step].id;
   const gameOk = !!gameCheck && gameCheck.state !== 'missing' && gameCheck.state !== 'checking';
   const hdOk = !hdPath.trim() || hdCheck?.state === 'ok';
@@ -359,7 +359,7 @@ export function SetupWizard({ open, onFinish }) {
                   <span className="xi-status-msg">
                     {toolsBusy ? (toolsProgress?.label || 'Installing…')
                       : toolsReady ? `Installed${tools?.localVersion ? ` · v${tools.localVersion}` : ''}`
-                        : 'Not installed yet.'}
+                        : toolsHalf ? 'Downloaded, but setup didn’t finish.' : 'Not installed yet.'}
                   </span>
                 </div>
 
@@ -426,7 +426,7 @@ export function SetupWizard({ open, onFinish }) {
                     label="XI Tools"
                     detail={toolsReady
                       ? `Installed${tools?.localVersion ? ` · v${tools.localVersion}` : ''}`
-                      : (toolsSkipped ? 'Skipped — Export needs it' : 'Not installed')}
+                      : (toolsSkipped ? 'Skipped — Export needs it' : toolsHalf ? 'Setup didn’t finish — try again in Settings' : 'Not installed')}
                   />
                   <CheckRow
                     busy={lists?.busy}

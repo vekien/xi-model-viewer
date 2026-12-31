@@ -349,14 +349,21 @@ fn find_xi() -> Option<std::path::PathBuf> {
 
 /// Resolves `p` to a runnable xi: `p` itself if it's a file, else the first
 /// xi variant inside it if it's a folder (repo root, `.venv/Scripts`, `.venv/bin`).
-fn xi_in(p: &Path) -> Option<std::path::PathBuf> {
+///
+/// `venv/Scripts/xi.cmd` is what the release's python.zip brings (tools.rs). It comes
+/// after `.venv`, so a folder already set up with uv keeps its own environment.
+pub(crate) fn xi_in(p: &Path) -> Option<std::path::PathBuf> {
     if p.is_file() {
         return Some(p.to_path_buf());
     }
     if !p.is_dir() {
         return None;
     }
+    // A .cmd only runs on Windows: elsewhere finding one would hide that xi is missing.
+    #[cfg(windows)]
     const NAMES: &[&str] = &["xi.exe", "xi.cmd", "xi.bat", "xi"];
+    #[cfg(not(windows))]
+    const NAMES: &[&str] = &["xi"];
     let search = [
         p.to_path_buf(),
         p.join(".venv").join("Scripts"),
@@ -387,7 +394,7 @@ fn which_on_path(name: &str) -> Result<std::path::PathBuf, ()> {
 }
 
 /// Resolves the xi executable: configured path → managed/override install → PATH.
-fn resolve_xi(configured: &Option<String>) -> Option<std::path::PathBuf> {
+pub(crate) fn resolve_xi(configured: &Option<String>) -> Option<std::path::PathBuf> {
     if let Some(c) = configured {
         if !c.trim().is_empty() {
             if let Some(f) = xi_in(Path::new(c.trim())) {
@@ -485,7 +492,8 @@ fn cmd_text(out: &std::process::Output) -> String {
 
 /// Validate an xi-tools folder; optionally install Python 3.14 + deps via uv.
 ///
-/// Mirrors the README: needs uv, Python 3.14, then `uv sync` / `uv run xi --help`.
+/// An xi that already runs is all it takes: the release's python.zip, or an environment
+/// uv made earlier. Only without one is uv needed, for the README's `uv sync`.
 #[tauri::command]
 fn xi_setup(folder: String, install: bool) -> XiSetupReport {
     let root = norm(folder.trim());
@@ -515,22 +523,10 @@ fn xi_setup(folder: String, install: bool) -> XiSetupReport {
         };
     }
 
-    let Some(uv) = find_uv() else {
-        return XiSetupReport {
-            ok: false,
-            status: "missing_uv".into(),
-            message: "uv is not installed. Install uv, then try again (see xi-tools README)."
-                .into(),
-            detail: "https://docs.astral.sh/uv/getting-started/installation/".into(),
-            uv: None,
-            python: None,
-            xi_exe: None,
-            did_sync: false,
-        };
-    };
-    let uv_s = uv.to_string_lossy().into_owned();
+    let uv = find_uv();
+    let uv_path = uv.as_ref().map(|p| p.to_string_lossy().into_owned());
 
-    // Prefer a resolved xi.exe from an existing venv.
+    // Prefer an xi that is already there: an existing venv, or python.zip's.
     if let Some(exe) = xi_in(&root) {
         // Quick smoke: --help
         let mut help = std::process::Command::new(&exe);
@@ -542,7 +538,7 @@ fn xi_setup(folder: String, install: bool) -> XiSetupReport {
                     status: "ready".into(),
                     message: "xi-tools is ready.".into(),
                     detail: String::new(),
-                    uv: Some(uv_s),
+                    uv: uv_path,
                     python: None,
                     xi_exe: Some(exe.to_string_lossy().into_owned()),
                     did_sync: false,
@@ -550,6 +546,26 @@ fn xi_setup(folder: String, install: bool) -> XiSetupReport {
             }
         }
     }
+
+    let (Some(uv), Some(uv_s)) = (uv, uv_path) else {
+        // `install` is the self-managed install, which has just tried to fetch python.zip.
+        let message = if install && cfg!(windows) {
+            "XI Tools downloaded, but the Python it runs on did not. \
+             Click Install / Update to try again, or install uv."
+        } else {
+            "uv is not installed. Install uv, then try again (see xi-tools README)."
+        };
+        return XiSetupReport {
+            ok: false,
+            status: "missing_uv".into(),
+            message: message.into(),
+            detail: "https://docs.astral.sh/uv/getting-started/installation/".into(),
+            uv: None,
+            python: None,
+            xi_exe: None,
+            did_sync: false,
+        };
+    };
 
     if !install {
         return XiSetupReport {
@@ -1204,6 +1220,24 @@ mod tests {
         assert_eq!(find_xi(), Some(shim));
         std::env::remove_var("XI_CLI");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// python.zip's launcher is found on its own, and an environment uv made wins over it.
+    #[test]
+    fn xi_in_finds_the_bundled_launcher_after_a_uv_venv() {
+        let root = std::env::temp_dir().join(format!("xi_in_test_{}", std::process::id()));
+        let bundled = root.join("venv").join("Scripts").join("xi.cmd");
+        std::fs::create_dir_all(bundled.parent().unwrap()).unwrap();
+        std::fs::write(&bundled, b"@echo off\r\n").unwrap();
+        assert_eq!(xi_in(&root), cfg!(windows).then(|| bundled.clone()));
+
+        if cfg!(windows) {
+            let own = root.join(".venv").join("Scripts").join("xi.exe");
+            std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+            std::fs::write(&own, b"").unwrap();
+            assert_eq!(xi_in(&root), Some(own));
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// The file tree sends `<gamePath>\ROM\1`, so listing must work with either

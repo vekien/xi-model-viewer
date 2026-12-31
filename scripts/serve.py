@@ -154,14 +154,6 @@ def _xi_setup(folder: str, install: bool) -> dict:
             "didSync": False,
         }
     uv = _find_uv()
-    if not uv:
-        return {
-            "ok": False,
-            "status": "missing_uv",
-            "message": "uv is not installed. Install uv, then try again (see xi-tools README).",
-            "detail": "https://docs.astral.sh/uv/getting-started/installation/",
-            "didSync": False,
-        }
 
     def run(args, cwd=None):
         return subprocess.run(
@@ -182,6 +174,15 @@ def _xi_setup(folder: str, install: bool) -> dict:
                 "xiExe": existing,
                 "didSync": False,
             }
+
+    if not uv:
+        return {
+            "ok": False,
+            "status": "missing_uv",
+            "message": "uv is not installed. Install uv, then try again (see xi-tools README).",
+            "detail": "https://docs.astral.sh/uv/getting-started/installation/",
+            "didSync": False,
+        }
 
     if not install:
         return {

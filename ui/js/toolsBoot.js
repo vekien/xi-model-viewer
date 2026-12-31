@@ -38,6 +38,13 @@ export async function toolsInstallOrUpdate() {
   return backend.toolsInstallOrUpdate();
 }
 
+const NOT_READY = 'xi-tools downloaded, but setup didn’t finish — see Settings › XI Tools.';
+
+/** Python for a fresh download. False when xi still can't start; Settings can retry. */
+async function setUp(toolsDir) {
+  try { return !!(await backend.xiSetup(toolsDir, true))?.ok; } catch { return false; }
+}
+
 /**
  * Boot (once): disk status first. Network only when self-managed needs an
  * install or a deliberate latest-release compare — never on every Settings open.
@@ -78,12 +85,12 @@ export async function ensureXiToolsOnBoot(opts = {}) {
     // Self-managed: missing → install. Present → one GitHub check, update if newer.
     if (!st.installed) {
       st = await toolsInstallOrUpdate();
-      try { await backend.xiSetup(st.toolsDir, true); } catch { /* Settings can retry */ }
+      const ready = await setUp(st.toolsDir);
       return {
         status: st,
         changed: true,
         message: st.installed
-          ? `xi-tools ${st.localVersion} installed`
+          ? (ready ? `xi-tools ${st.localVersion} installed` : NOT_READY)
           : (st.error || 'xi-tools install incomplete'),
       };
     }
@@ -95,12 +102,12 @@ export async function ensureXiToolsOnBoot(opts = {}) {
     }
     if (st.updateAvailable) {
       st = await toolsInstallOrUpdate();
-      try { await backend.xiSetup(st.toolsDir, true); } catch { /* */ }
+      const ready = await setUp(st.toolsDir);
       return {
         status: st,
         changed: true,
         message: st.installed
-          ? `xi-tools ${st.localVersion} updated`
+          ? (ready ? `xi-tools ${st.localVersion} updated` : NOT_READY)
           : (st.error || 'xi-tools update incomplete'),
       };
     }

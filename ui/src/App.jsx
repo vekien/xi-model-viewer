@@ -1129,6 +1129,22 @@ export default function App({ launch = null }) {
     settingsErrorKind.current = '';
     setSettingsError('');
   }, []);
+  // xi started from `toolsDir`: retire "xi-tools is not set up", and give Export a folder
+  // to run in if it had none, so it works without pressing Save first.
+  const onXiReady = useCallback((toolsDir) => {
+    if (settingsErrorKind.current === 'xitools') {
+      settingsErrorKind.current = '';
+      setSettingsError('');
+    }
+    if (!toolsDir || (settingsRef.current?.xiPath || '').trim()) return;
+    try { localStorage.setItem('xiPath', toolsDir); } catch { /* quota */ }
+    setSettings((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, xiPath: toolsDir };
+      settingsRef.current = next;
+      return next;
+    });
+  }, []);
   // Greet first-time users with the About panel (controls + links), then never
   // auto-open it again. Startup decides: a first run with no game path gets the
   // setup wizard instead, which is the greeting on that launch and consumes the
@@ -12007,6 +12023,7 @@ export default function App({ launch = null }) {
           error={settingsError}
           initialTab={settingsTab}
           onGamePathValid={onGamePathValid}
+          onXiReady={onXiReady}
           onSave={saveSettings}
           onClose={() => { setSettingsOpen(false); showSettingsError(''); }}
         />
@@ -13085,6 +13102,7 @@ export default function App({ launch = null }) {
         error={settingsError}
         initialTab={settingsTab}
         onGamePathValid={onGamePathValid}
+        onXiReady={onXiReady}
         onSave={saveSettings}
         onClose={() => { setSettingsOpen(false); showSettingsError(''); }}
         zIndex={modalZ('settings', 5000)}

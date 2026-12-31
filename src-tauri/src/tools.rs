@@ -104,6 +104,9 @@ fn is_newer(remote: &str, local: &str) -> bool {
 #[serde(rename_all = "camelCase")]
 pub struct ToolsStatus {
     pub installed: bool,
+    /// An `xi` that can be started was found. `installed` is only that the files are there:
+    /// without Python beside them nothing runs. The same lookup Export does.
+    pub runnable: bool,
     pub local_version: String,
     pub latest_version: Option<String>,
     pub update_available: bool,
@@ -230,6 +233,7 @@ fn fetch_latest_release_html_fallback() -> Result<serde_json::Value, String> {
 
     let name = format!("xi-tools-{tag}.zip");
     let url = github::asset_url(GH_OWNER, GH_REPO, &tag, &name);
+    let python_url = github::asset_url(GH_OWNER, GH_REPO, &tag, PYTHON_ZIP);
 
     // Same shape pick_zip_asset expects from the API payload.
     Ok(serde_json::json!({
@@ -237,6 +241,9 @@ fn fetch_latest_release_html_fallback() -> Result<serde_json::Value, String> {
         "assets": [{
             "name": name,
             "browser_download_url": url,
+        }, {
+            "name": PYTHON_ZIP,
+            "browser_download_url": python_url,
         }]
     }))
 }
@@ -249,6 +256,7 @@ pub fn tools_status_local() -> ToolsStatus {
         || env_path("XI_TOOLS_DIR").map(|p| p == dir).unwrap_or(false);
     ToolsStatus {
         installed,
+        runnable: crate::resolve_xi(&None).is_some(),
         local_version: local,
         latest_version: None,
         update_available: false,
@@ -454,6 +462,82 @@ fn download_file_progress(
     Ok(())
 }
 
+const PYTHON_ZIP: &str = "python.zip";
+
+/// python.zip holds a Windows Python. A folder uv already set up runs from its `.venv`
+/// (xi_in's order), so the download would never be used there.
+fn wants_python_bundle(dir: &Path) -> bool {
+    cfg!(windows) && !dir.join(".venv").join("Scripts").join("xi.exe").is_file()
+}
+
+fn python_asset_url(rel: &serde_json::Value) -> Option<String> {
+    rel.get("assets")?
+        .as_array()?
+        .iter()
+        .find(|a| {
+            a.get("name")
+                .and_then(|n| n.as_str())
+                .is_some_and(|n| n.eq_ignore_ascii_case(PYTHON_ZIP))
+        })?
+        .get("browser_download_url")?
+        .as_str()
+        .map(str::to_string)
+}
+
+fn install_python_bundle(app: &AppHandle, url: &str, dir: &Path) -> Result<(), String> {
+    let zip = app_data_dir().join(PYTHON_ZIP);
+    let unpacked = app_data_dir().join("python-unpack");
+    let _ = fs::remove_dir_all(&unpacked);
+    let result = download_file_progress(
+        url,
+        &zip,
+        Some(app),
+        "download-python-bundle",
+        "Downloading Python…",
+    )
+    .and_then(|()| {
+        extract_zip_progress(
+            &zip,
+            &unpacked,
+            Some(app),
+            "extract-python-bundle",
+            "Extracting Python…",
+        )
+    })
+    .and_then(|()| place_python_bundle(&unpacked, dir));
+    let _ = fs::remove_file(&zip);
+    let _ = fs::remove_dir_all(&unpacked);
+    result
+}
+
+/// Swap the unpacked `python` folder in whole, so two versions of a package never mix,
+/// and an interrupted or failed update leaves the old one working.
+fn place_python_bundle(unpacked: &Path, dir: &Path) -> Result<(), String> {
+    let launcher = Path::new("venv").join("Scripts").join("xi.cmd");
+    if !unpacked.join("python").is_dir() || !unpacked.join(&launcher).is_file() {
+        return Err("python.zip is not laid out as expected".into());
+    }
+    let current = dir.join("python");
+    let old = dir.join("python.old");
+    let _ = fs::remove_dir_all(&old);
+    if current.is_dir() {
+        // Windows refuses this while an xi command is still running from it.
+        fs::rename(&current, &old)
+            .map_err(|e| format!("the current Python is in use, stop any running export first ({e})"))?;
+    }
+    if let Err(e) = fs::rename(unpacked.join("python"), &current) {
+        let _ = fs::rename(&old, &current);
+        return Err(e.to_string());
+    }
+    let _ = fs::remove_dir_all(&old);
+    let target = dir.join(&launcher);
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    fs::copy(unpacked.join(&launcher), &target).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 fn tools_install_or_update_sync(app: &AppHandle) -> Result<ToolsStatus, String> {
     emit_progress(app, "release", "Fetching latest release…", 0, None, "none", None);
     emit_log(app, "Fetching latest release from github.com/vekien/xi-tools …");
@@ -497,34 +581,18 @@ fn tools_install_or_update_sync(app: &AppHandle) -> Result<ToolsStatus, String> 
     let _ = fs::remove_file(&tmp);
     emit_log(app, format!("Installed xi-tools v{}", normalize_version(&tag)));
 
-    if let Some(assets) = rel.get("assets").and_then(|a| a.as_array()) {
-        if let Some(py) = assets.iter().find(|a| {
-            a.get("name")
-                .and_then(|n| n.as_str())
-                .map(|n| n.eq_ignore_ascii_case("python.zip"))
-                .unwrap_or(false)
-        }) {
-            if let Some(purl) = py.get("browser_download_url").and_then(|u| u.as_str()) {
-                let pytmp = app_data_dir().join("python.zip");
-                if download_file_progress(
-                    purl,
-                    &pytmp,
-                    Some(app),
-                    "download-python-bundle",
-                    "Downloading bundled Python…",
-                )
-                .is_ok()
-                {
-                    let _ = extract_zip_progress(
-                        &pytmp,
-                        &dir,
-                        Some(app),
-                        "extract-python-bundle",
-                        "Extracting bundled Python…",
-                    );
+    // Not fatal: with uv on the machine, xi_setup can still make an environment. When it
+    // can't, it says so, and this line in the log says why.
+    if wants_python_bundle(&dir) {
+        match python_asset_url(&rel) {
+            Some(purl) => {
+                emit_log(app, "Downloading Python …");
+                match install_python_bundle(app, &purl, &dir) {
+                    Ok(()) => emit_log(app, "Python installed"),
+                    Err(e) => emit_log(app, format!("Python did not install: {e}")),
                 }
-                let _ = fs::remove_file(&pytmp);
             }
+            None => emit_log(app, "This release has no Python of its own; uv will be used"),
         }
     }
 
@@ -556,4 +624,62 @@ pub async fn tools_install_or_update(app: AppHandle) -> Result<ToolsStatus, Stri
     tauri::async_runtime::spawn_blocking(move || tools_install_or_update_sync(&app))
         .await
         .map_err(|e| format!("install task failed: {e}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("xi_tools_{name}_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&p);
+        fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    fn write(p: PathBuf, text: &str) {
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, text).unwrap();
+    }
+
+    #[test]
+    fn python_asset_is_found_by_name_or_not_at_all() {
+        let rel = serde_json::json!({"assets": [
+            {"name": "xi-tools-v1.zip", "browser_download_url": "a"},
+            {"name": "python.zip", "browser_download_url": "b"},
+        ]});
+        assert_eq!(python_asset_url(&rel).as_deref(), Some("b"));
+        assert_eq!(pick_zip_asset(&rel).unwrap().1, "a");
+        assert_eq!(python_asset_url(&serde_json::json!({"assets": []})), None);
+    }
+
+    #[test]
+    fn a_new_python_replaces_the_old_one_whole() {
+        let root = scratch("swap");
+        let (new, dir) = (root.join("new"), root.join("xi-tools"));
+        write(new.join("python").join("python.exe"), "new");
+        write(new.join("venv").join("Scripts").join("xi.cmd"), "run");
+        write(dir.join("python").join("python.exe"), "old");
+        write(dir.join("python").join("stale.txt"), "old");
+        write(dir.join("src").join("keep.txt"), "keep");
+
+        place_python_bundle(&new, &dir).unwrap();
+        assert_eq!(fs::read_to_string(dir.join("python").join("python.exe")).unwrap(), "new");
+        assert!(!dir.join("python").join("stale.txt").exists());
+        assert!(!dir.join("python.old").exists());
+        assert!(dir.join("venv").join("Scripts").join("xi.cmd").is_file());
+        assert!(dir.join("src").join("keep.txt").is_file());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_bad_python_zip_leaves_the_old_one_alone() {
+        let root = scratch("bad");
+        let (new, dir) = (root.join("new"), root.join("xi-tools"));
+        write(new.join("python").join("python.exe"), "new"); // no launcher
+        write(dir.join("python").join("python.exe"), "old");
+        assert!(place_python_bundle(&new, &dir).is_err());
+        assert_eq!(fs::read_to_string(dir.join("python").join("python.exe")).unwrap(), "old");
+        let _ = fs::remove_dir_all(&root);
+    }
 }

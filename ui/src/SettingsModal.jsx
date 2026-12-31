@@ -63,7 +63,7 @@ const TOOLS_MODE_ITEMS = [
  * — there is no Database page there to prebuild for.
  */
 export function SettingsModal({
-  open, initial, onSave, onClose, error, initialTab = 'general', onGamePathValid,
+  open, initial, onSave, onClose, error, initialTab = 'general', onGamePathValid, onXiReady,
   onFocus, zIndex = 5000, db = null,
 }) {
   const [draft, setDraft] = useState(initial);
@@ -198,12 +198,8 @@ export function SettingsModal({
           : 'Choose your xi-tools folder.');
       } else if (st.error && !st.installed) {
         setToolsMsg(st.error);
-      } else if (st.installed) {
-        const latest = st.latestVersion ? ` · latest ${st.latestVersion}` : '';
-        const upd = st.updateAvailable ? ' · update available' : ' · up to date';
-        setToolsMsg(`v${st.localVersion}${latest}${upd}`);
       } else {
-        setToolsMsg('Not installed yet — click Install / Update to download the latest release.');
+        setToolsMsg(managedMsg(st));
       }
       return st;
     } catch (e) {
@@ -242,15 +238,9 @@ export function SettingsModal({
       return report;
     } catch (e) {
       if (gen !== setupGen.current) return null;
-      const msg = e?.message || String(e);
-      setXiStatus({
-        busy: false,
-        ok: false,
-        status: 'error',
-        message: msg,
-        detail: '',
-      });
-      return null;
+      const report = { ok: false, status: 'error', message: e?.message || String(e), detail: '' };
+      setXiStatus({ busy: false, ...report });
+      return report;
     }
   }, []);
 
@@ -552,8 +542,10 @@ export function SettingsModal({
       setToolsMsg(st.installed
         ? `Installed v${st.localVersion}`
         : (st.error || 'Install finished with issues'));
-      if (st.toolsDir) await runXiSetup(st.toolsDir, true);
-      await refreshTools();
+      const report = st.toolsDir ? await runXiSetup(st.toolsDir, true) : null;
+      await refreshTools();   // clears toolsErr, so a failed setup is reported after it
+      if (report?.ok) onXiReady?.(st.toolsDir);
+      else if (report) setToolsErr(report.message);
     } catch (e) {
       setToolsErr(e?.message || String(e));
     } finally {
@@ -573,10 +565,8 @@ export function SettingsModal({
       if (st.error) setToolsErr(st.error);
       if (st.updateAvailable) {
         setToolsMsg(`Update available: v${st.localVersion} → v${st.latestVersion}`);
-      } else if (st.installed) {
-        setToolsMsg(`Up to date (v${st.localVersion})`);
       } else {
-        setToolsMsg('Not installed yet — click Install / Update to download the latest release.');
+        setToolsMsg(managedMsg(st));
       }
     } catch (e) {
       setToolsErr(e?.message || String(e));
@@ -618,6 +608,7 @@ export function SettingsModal({
       setLocalPathDraft(st.toolsDir);
       setToolsMode('custom');
       setToolsMsg(`Ready · ${st.toolsDir}`);
+      onXiReady?.(st.toolsDir);
     } catch (e) {
       setToolsErr(friendlyLocalErr(e?.message || String(e), path));
       setToolsMsg('');
@@ -641,11 +632,7 @@ export function SettingsModal({
         setLocalPathDraft(st.toolsDir || '');
         setDraft((d) => ({ ...d, xiPath: st.toolsDir || d.xiPath }));
         setXiStatus(null);
-        if (st.installed) {
-          setToolsMsg(`v${st.localVersion}${st.updateAvailable ? ' · update available' : ' · up to date'}`);
-        } else {
-          setToolsMsg('Not installed yet — click Install / Update to download the latest release.');
-        }
+        setToolsMsg(managedMsg(st));
       } catch (e) {
         setToolsErr(e?.message || String(e));
       } finally {
@@ -1059,7 +1046,7 @@ export function SettingsModal({
                   </div>
                   <div className="form-hint">
                     {toolsMode === 'managed'
-                      ? 'Downloads the latest GitHub release into AppData, sets up Python/uv, and checks for updates on launch (same as XI Zone Editor).'
+                      ? 'Downloads the latest GitHub release into AppData, sets up Python, and checks for updates on launch (same as XI Zone Editor).'
                       : 'Point at an xi-tools checkout you already built. The app will only verify it — no download or uv sync.'}
                   </div>
                 </div>
@@ -1103,6 +1090,12 @@ export function SettingsModal({
                           <span className="icon">open_in_new</span>
                         </Button>
                       </Tooltip>
+                      {xiStatus?.status === 'missing_uv' && (
+                        <Button onClick={() => backend.openUrl(UV_INSTALL_URL)}>
+                          <span className="icon">open_in_new</span>
+                          Install uv
+                        </Button>
+                      )}
                     </div>
 
                     {toolsErr && (
@@ -1110,6 +1103,9 @@ export function SettingsModal({
                         <span className="icon">error</span>
                         <span>{toolsErr}</span>
                       </div>
+                    )}
+                    {xiStatus?.detail && xiStatus.status === 'error' && (
+                      <pre className="xi-status-detail mono">{xiStatus.detail.slice(0, 600)}</pre>
                     )}
                     {toolsLog && (
                       <pre className="xi-status-detail mono tools-log">{toolsLog}</pre>
@@ -1755,10 +1751,22 @@ function xiBadge(s) {
   return { cls: 'err', icon: 'error' };
 }
 
+/** The self-managed install in one line. Files on disk are not enough: without Python
+ *  beside them xi can't start, and that must not read as "up to date". */
+function managedMsg(st) {
+  if (!st.installed) return 'Not installed yet — click Install / Update to download the latest release.';
+  if (st.runnable === false) {
+    return `v${st.localVersion} downloaded · setup not finished — click Install / Update`;
+  }
+  const latest = st.latestVersion ? ` · latest ${st.latestVersion}` : '';
+  return `v${st.localVersion}${latest}${st.updateAvailable ? ' · update available' : ' · up to date'}`;
+}
+
 function toolsUiBadge(st, busy) {
   if (busy) return { cls: 'working', icon: 'progress_activity' };
   if (!st) return { cls: 'neutral', icon: 'info' };
   if (st.error && !st.installed) return { cls: 'err', icon: 'error' };
+  if (st.installed && st.runnable === false) return { cls: 'warn', icon: 'warning' };
   if (st.updateAvailable) return { cls: 'warn', icon: 'upgrade' };
   if (st.installed) return { cls: 'ok', icon: 'check_circle' };
   return { cls: 'warn', icon: 'download' };

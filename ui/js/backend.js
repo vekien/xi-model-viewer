@@ -255,7 +255,7 @@ export const backend = {
   },
 
   /**
-   * Validate xi-tools folder; optionally run uv python install 3.14 + uv sync.
+   * Validate xi-tools folder; optionally finish its setup (uv sync, when nothing runs yet).
    * @returns {{ ok, status, message, detail, uv?, python?, xiExe?, didSync }}
    */
   async xiSetup(folder, install = true) {
