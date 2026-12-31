@@ -1221,7 +1221,7 @@ export function SettingsModal({
                         type="text"
                         value={draft.blenderPath ?? ''}
                         spellCheck={false}
-                        placeholder={'e.g. C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe'}
+                        placeholder="Found automatically"
                         onChange={(e) => setDraft({ ...draft, blenderPath: e.target.value })}
                       />
                       <Button onClick={browseBlender}>
@@ -1230,8 +1230,8 @@ export function SettingsModal({
                       </Button>
                     </div>
                     <div className="form-hint">
-                      Sets <span className="mono">BLENDER_PATH</span> for FBX exports. Leave empty to
-                      use xi-tools&rsquo; default install path.
+                      For FBX exports. Leave empty to use the newest Blender installed, or pick a
+                      <span className="mono"> blender.exe</span> to always use that one.
                     </div>
                   </div>
                 </div>

@@ -10682,6 +10682,7 @@ export default function App({ launch = null }) {
           gamePath: s?.gamePath || '',
           pivotPath: s?.pivotPath || '',
           hdPath: s?.hdPath || '',
+          blenderPath: s?.blenderPath || '',
         };
       }
       const meshKeys = new Set((modelRef.current.meshGroups ?? [])
@@ -10725,6 +10726,7 @@ export default function App({ launch = null }) {
         gamePath: s?.gamePath || '',
         pivotPath: s?.pivotPath || '',
         hdPath: s?.hdPath || '',
+        blenderPath: s?.blenderPath || '',
       };
     }
     return null;
