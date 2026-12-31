@@ -8,6 +8,17 @@ Releases and Windows builds: https://github.com/vekien/xi-model-viewer/releases
 
 ---
 
+## [1.17.2] — 2026-12-31
+
+[Full changelog](https://github.com/vekien/xi-model-viewer/compare/v1.17.1...v1.17.2)
+
+### Export
+- **FBX works with any Blender version**: leave Settings › XI Tools › Blender empty and the newest one installed is used, whatever its version or folder is called. This needs xi-tools 1.23.0: Settings › XI Tools › Install / Update
+- The Blender setting now applies to File › Export. It only worked in Batch Export
+
+### Windows
+- The .exe is signed, so Windows shows who published it instead of "Unknown publisher"
+
 ## [1.17.1] — 2026-12-31
 
 [Full changelog](https://github.com/vekien/xi-model-viewer/compare/v1.17.0...v1.17.1)
