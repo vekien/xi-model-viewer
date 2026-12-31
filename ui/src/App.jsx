@@ -10704,6 +10704,7 @@ export default function App({ launch = null }) {
         })),
         // Present only for a composed character — drives the Full Pose tab.
         pose: poseRef.current,
+        race: RACE_TO_XI[modelRef.current.raceId] ?? null,
         // `frames` counts the DAT's stored keyframes, which is what `xi mesh export
         // --frame` indexes. Full Pose scrubs the played timeline instead and reads its
         // length off `playing` below, since it follows the viewport rather than a clip id.

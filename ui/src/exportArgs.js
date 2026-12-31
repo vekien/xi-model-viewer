@@ -82,6 +82,19 @@ const FBX = {
   label: 'Also write FBX', hint: 'Set by the Output type picker above.',
 };
 
+/** xi's race names, as --race takes them. */
+const XI_RACES = ['HumeMale', 'HumeFemale', 'ElvaanMale', 'ElvaanFemale', 'TaruMale', 'TaruFemale',
+  'Mithra', 'Galka'].map((v) => ({ value: v }));
+
+// Mesh and Full Pose: the skeleton the worn set is rigged to.
+const RACE = {
+  flag: '--race', kind: 'value', group: 'Skeleton',
+  label: 'Race skeleton',
+  values: XI_RACES,
+  hint: 'Weapons and armor have no skeleton of their own and are rigged to this race\'s. Set to '
+    + 'the race on screen; without it xi works the race out from the DAT. Tarutaru share one.',
+};
+
 const ALPHA_SCALE = {
   flag: '--alpha-scale', kind: 'value', group: 'Textures',
   label: 'Texture alpha scale', defaultHint: '2.0',
@@ -123,6 +136,7 @@ const MESH_ARGS = [
     label: 'List sections only',
     hint: 'Print every mesh section (index, name, size) to the console and exit — writes no file.',
   },
+  RACE,
   {
     flag: '--anim', kind: 'value', group: 'Pose',
     label: 'Freeze-frame animation',
@@ -230,6 +244,12 @@ const POSE_ARGS = [
     label: "Don't weld vertices",
     hint: 'Preserve per-section splitting instead of welding by world position + UV.',
   },
+  {
+    flag: '--weld', kind: 'flag', group: 'Geometry', conflicts: ['--no-weld'],
+    label: 'Weld vertices (default)',
+    hint: 'Weld by world position + UV across all parts. On by default.',
+  },
+  RACE,
   {
     flag: '--mesh-merge-dp', kind: 'value', group: 'Geometry', defaultHint: '4',
     label: 'Merge precision (dp)',
@@ -453,8 +473,7 @@ const ANIM_ARGS = [
   {
     flag: '--race', kind: 'value', group: 'Skeleton',
     label: 'Base race',
-    values: ['HumeMale', 'HumeFemale', 'ElvaanMale', 'ElvaanFemale', 'TaruMale', 'TaruFemale',
-      'Mithra', 'Galka'].map((v) => ({ value: v })),
+    values: XI_RACES,
     hint: 'Base race skeleton / mesh for animation-only DATs. Auto-detected from the DAT id; pass '
       + 'to override. In bulk mode this restricts the export to one race.',
   },
@@ -489,7 +508,20 @@ const ANIM_ARGS = [
   },
 ];
 
-const FX_ARGS = [OUT_DIR];
+const FX_ARGS = [
+  OUT_DIR,
+  {
+    flag: '--assemble', kind: 'flag', group: 'Contents',
+    label: 'Whole effect as one GLB',
+    hint: 'Combine every particle mesh the DAT draws into one GLB, e.g. a Home Point crystal.',
+  },
+  {
+    flag: '--all-layers', kind: 'flag', group: 'Contents',
+    label: 'Every layer',
+    hint: 'With --assemble: also include the layers a routine triggers and the sprite cards, not '
+      + 'just the ones that always run.',
+  },
+];
 
 const audioArgs = (what, numbered) => [
   OUT_DIR,
@@ -533,6 +565,8 @@ const audioArgs = (what, numbered) => [
 
 export const ARG_CATALOG = {
   mesh: MESH_ARGS,
+  // A Mesh export of the whole character: what both `mesh export` and `gear pose` take.
+  set: MESH_ARGS.filter((a) => !MESH_ONLY_FLAGS.has(a.flag)),
   pose: POSE_ARGS,
   zone: ZONE_ARGS,
   anim: ANIM_ARGS,

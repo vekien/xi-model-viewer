@@ -95,7 +95,9 @@ export function loadArgs(key) {
     if (raw == null) return migrateArgs(key);
     const saved = JSON.parse(raw);
     if (!Array.isArray(saved)) return [...(DEFAULT_ARGS[key] ?? [])];
-    return saved.map((t) => String(t).trim()).filter(Boolean);
+    // A --race belongs to the character it was exported from, never to the next one.
+    return saved.map((t) => String(t).trim())
+      .filter((t) => t && !((key === 'model' || key === 'pose') && tokenFlag(t) === '--race'));
   } catch {
     return [...(DEFAULT_ARGS[key] ?? [])];
   }
@@ -297,6 +299,8 @@ export function ExportModal({ open, spec, onClose, onStatus, onCliLog, onDone })
     if (anim != null && !(spec?.animations ?? []).some((a) => a.id === anim)) {
       next = removeFlag(removeFlag(next, '--anim'), '--frame');
     }
+    // The race on screen, so its skeleton is the one used and can be seen here.
+    if ((id === 'mesh' || id === 'pose') && spec?.race) next = addToken(id, next, `--race ${spec.race}`);
     // `anim export` is about one clip, so it always names one.
     if (id === 'anim' && tokenValue(next, '--anim') == null) {
       const first = spec?.animations?.[0]?.id;
@@ -354,6 +358,13 @@ export function ExportModal({ open, spec, onClose, onStatus, onCliLog, onDone })
   const switchMode = (id) => { setMode(id); hydrate(id); };
   const setFmt = (v) => { setFormat(v); saveFormat(store, v); };
   const setArgList = (next) => { setArgs(next); saveArgs(store, next); };
+
+  // The whole character has no use for some of Mesh's flags: they are kept for the
+  // single pieces, and left out of the box while they would do nothing.
+  const argsType = wholeSet ? 'set' : catalog;
+  const shownArgs = wholeSet ? wholeSetTokens(args) : args;
+  const setShownArgs = (next) => setArgList(wholeSet
+    ? [...args.filter((t) => !shownArgs.includes(t)), ...next] : next);
 
   const animId = tokenValue(args, '--anim');
   // Zone export as one file per mesh rather than the combined zone.
@@ -561,7 +572,7 @@ export function ExportModal({ open, spec, onClose, onStatus, onCliLog, onDone })
           <div className="export-summary">
             <span className="icon export-glyph">{isXi ? kind.icon : spec.icon}</span>
             <div>
-              <div className="export-name">{spec.title}</div>
+              <div className="export-name">{wholeSet ? (spec.name || spec.title) : spec.title}</div>
               {spec.details && <div className="export-details mono">{spec.details}</div>}
             </div>
           </div>
@@ -716,10 +727,10 @@ export function ExportModal({ open, spec, onClose, onStatus, onCliLog, onDone })
                 <label className="form-label">
                   Arguments <span className="form-label-dim">· xi {command.join(' ')}</span>
                 </label>
-                <ArgsInput type={catalog} tokens={args} onChange={setArgList}
+                <ArgsInput type={argsType} tokens={shownArgs} onChange={setShownArgs}
                   dynamicValues={{ '--anim': (spec.animations ?? []).map((a) => ({ value: a.id })) }} />
               </div>
-              <QuickArgs type={catalog} tokens={args} onChange={setArgList} />
+              <QuickArgs type={argsType} tokens={shownArgs} onChange={setShownArgs} />
             </div>
           )}
         </div>
